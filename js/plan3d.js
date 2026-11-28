@@ -206,7 +206,7 @@ var Plan3D = window.Plan3D = (() => {
   }
 
   /* ---------- Construcción de Mobiliario Detallado en 3D ---------- */
-  function buildFurniture3D(f, helpers, animTargets, night = false) {
+  function buildFurniture3D(f, helpers, animTargets, night = false, planList = null) {
     const { furn3DStyle, num, Obra } = helpers;
     const st = furn3DStyle(f.kind);
     const fH = f.h3d || st.h || 75;
@@ -442,7 +442,8 @@ var Plan3D = window.Plan3D = (() => {
         break;
       }
       case 'espejoLed': {
-        const ledLive = night && (!Obra || Obra.isCircuitLive(Obra.inferCircuitId(f)));
+        const checkLive = Obra && (Obra.isElementLive ? Obra.isElementLive(f, planList) : Obra.isCircuitLive(Obra.inferCircuitId(f)));
+        const ledLive = night && (!Obra || checkLive);
         // Marco LED retroiluminado perimetral (emite luz propia brillante en modo noche)
         const ledFrameMat = ledLive
           ? new THREE.MeshBasicMaterial({ color: 0xfff8d6 })
@@ -554,16 +555,18 @@ var Plan3D = window.Plan3D = (() => {
     fillLight.position.set(-600, 500, -450);
     scene.add(fillLight);
 
-    const groundMat = new THREE.MeshStandardMaterial({ color: night ? 0x1e293b : 0xdde5ef, roughness: 0.95, metalness: 0 });
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(12000, 12000), groundMat);
-    ground.rotation.x = -Math.PI / 2;
-    ground.position.y = -0.6;
-    ground.receiveShadow = true;
-    scene.add(ground);
+    if (!state3d._noBaseEnv) {
+      const groundMat = new THREE.MeshStandardMaterial({ color: night ? 0x1e293b : 0xdde5ef, roughness: 0.95, metalness: 0 });
+      const ground = new THREE.Mesh(new THREE.PlaneGeometry(12000, 12000), groundMat);
+      ground.rotation.x = -Math.PI / 2;
+      ground.position.y = -0.6;
+      ground.receiveShadow = true;
+      scene.add(ground);
 
-    const gridHelper = new THREE.GridHelper(4000, 40, night ? 0x334155 : 0xc5d1e0, night ? 0x1e293b : 0xd5dfec);
-    gridHelper.position.y = -0.3;
-    scene.add(gridHelper);
+      const gridHelper = new THREE.GridHelper(4000, 40, night ? 0x334155 : 0xc5d1e0, night ? 0x1e293b : 0xd5dfec);
+      gridHelper.position.y = -0.3;
+      scene.add(gridHelper);
+    }
 
     // 1. Suelos de habitaciones (con limpieza de vértices consecutivos duplicados)
     const rooms = list.filter((e) => e.type === 'room' && Array.isArray(e.points) && e.points.length >= 3)
@@ -778,7 +781,7 @@ var Plan3D = window.Plan3D = (() => {
     scene.add(furnRoot);
     if (state3d.showFurn !== false) {
       list.filter((e) => e.type === 'furn' && e.kind !== 'norte').forEach((f) => {
-        const { group } = buildFurniture3D(f, helpers, animTargets, night);
+        const { group } = buildFurniture3D(f, helpers, animTargets, night, list);
         furnRoot.add(group);
         if (state3d.editable && state3d.sel3dId === f.id) selBoxTarget.box = group;
       });
@@ -872,10 +875,23 @@ var Plan3D = window.Plan3D = (() => {
         return;
       }
       const isLightSym = ['luz', 'foco', 'tiraLed', 'aplique'].includes(y.kind);
+      const isSwitchSym = ['interruptor', 'conmutador', 'sensorPres', 'termostato', 'termostatoZona', 'videoportero'].includes(y.kind);
       const rt = y.route || ((y.height ?? d.h ?? 110) >= 195 ? 'techo' : 'suelo');
       const routeOk = (rt === 'techo' ? state3d.showTecho !== false : state3d.showSuelo !== false);
       const visOk = y.installVis === 'empotrado' ? state3d.showEmpotrado !== false : true;
-      if (!isLightSym && grpVisible3d(d.group) && routeOk && visOk) {
+      if (isSwitchSym && (state3d.camMode === 'fp' || night || (grpVisible3d(d.group) && routeOk && visOk))) {
+        const zSw = Math.max(30, y.height ?? d.h ?? 110);
+        const swGrp = new THREE.Group();
+        swGrp.position.set(y.x, zSw, y.y);
+        swGrp.rotation.y = -((y.angle || 0) * Math.PI) / 180;
+        const swOn = y.switchOn !== false;
+        boxMesh(swGrp, 9.5, 9.5, 2.2, makeMat('#f8fafc', 'liso', { roughness: 0.25 }), 0, 0, 0, { cast: false, pickId: y.id });
+        boxMesh(swGrp, 5.5, 5.5, 1.4, makeMat(swOn ? '#e2e8f0' : '#94a3b8', 'liso', { roughness: 0.3 }), 0, 0, 1.2, { cast: false, pickId: y.id });
+        const ledDot = new THREE.MeshBasicMaterial({ color: swOn ? 0x10b981 : 0xef4444 });
+        boxMesh(swGrp, 1.8, 1.2, 0.8, ledDot, 0, -2.8, 1.8, { cast: false, pickId: y.id });
+        scalableRoot.add(swGrp);
+        if (state3d.editable && state3d.sel3dId === y.id) selBoxTarget.box = swGrp;
+      } else if (!isLightSym && grpVisible3d(d.group) && routeOk && visOk) {
         const sz = y.kind === 'maqInt' ? [80, 26, 50] : y.kind === 'maqExt' ? [85, 65, 35] : (y.kind === 'rejImp' || y.kind === 'rejRet') ? [45, 14, 16] : [14, 14, 14];
         const zTop = Math.max(sz[1], y.height ?? d.h);
         const grp = new THREE.Group();
@@ -887,7 +903,8 @@ var Plan3D = window.Plan3D = (() => {
         if (state3d.editable && state3d.sel3dId === y.id) selBoxTarget.box = grp;
       }
       if (isLightSym && (night || (grpVisible3d(d.group) && routeOk && visOk))) {
-        const live = night && (!Obra || Obra.isCircuitLive(Obra.inferCircuitId(y)));
+        const checkLv = Obra && (Obra.isElementLive ? Obra.isElementLive(y, list) : Obra.isCircuitLive(Obra.inferCircuitId(y)));
+        const live = night && (!Obra || checkLv);
         const zL = Math.max(40, (y.height ?? d.h ?? 248) - 4);
         const lGrp = new THREE.Group();
         lGrp.position.set(y.x, zL, y.y);
@@ -935,11 +952,22 @@ var Plan3D = window.Plan3D = (() => {
       }
     });
 
+    // Chinchetas 3D de fotos de obra / rozas (clicables al pasear en 3D)
+    list.filter((e) => e.type === 'pin' && (e.photo || e.diaryId)).forEach((p) => {
+      const pGrp = new THREE.Group();
+      pGrp.position.set(p.x, 135, p.y);
+      const pinMat = new THREE.MeshBasicMaterial({ color: 0x0284c7 });
+      addMesh(pGrp, new THREE.SphereGeometry(7.5, 14, 14), pinMat, 0, 0, 0, false, false, p.id, 2);
+      addMesh(pGrp, new THREE.CylinderGeometry(1.4, 1.4, 24, 8), makeMat('#e2e8f0', 'liso'), 0, -14, 0, false, false, p.id, 2);
+      scalableRoot.add(pGrp);
+    });
+
     // Luces puntuales reales en modo noche (calibradas a escala en cm de Three.js r158 con decay=0.35 y agrupadas si hay muchas para fluidez 60fps en iPad)
     if (night) {
       const rawLights = [];
       list.filter((e) => e.type === 'sym' && e.installVis !== 'oculto' && ['luz', 'foco', 'tiraLed', 'aplique'].includes(e.kind)).forEach((y) => {
-        if (Obra && !Obra.isCircuitLive(Obra.inferCircuitId(y))) return;
+        const checkLv = Obra && (Obra.isElementLive ? Obra.isElementLive(y, list) : Obra.isCircuitLive(Obra.inferCircuitId(y)));
+        if (Obra && !checkLv) return;
         const d = SYMBOLS[y.kind] || SYMBOLS.luz;
         const zL = Math.max(40, (y.height ?? d.h ?? 245) - 12);
         const power = y.kind === 'foco' ? 12 : y.kind === 'aplique' ? 13 : y.kind === 'tiraLed' ? 15 : 18;
@@ -994,10 +1022,98 @@ var Plan3D = window.Plan3D = (() => {
     });
   }
 
+  function buildMultiFloorScene(plans, state3d, helpers) {
+    const night = !!state3d.nightMode;
+    const stepY = state3d.multiFloor === 'exploded' ? 430 : 265;
+    const masterScene = new THREE.Scene();
+    masterScene.background = new THREE.Color(night ? '#090f1d' : '#eaf0f8');
+    const animTargets = [];
+    const floorLabels = [];
+
+    const hemi = new THREE.HemisphereLight(night ? 0x3b4d6b : 0xffffff, night ? 0x090f1d : 0xcbd5e1, night ? 0.26 : 0.96);
+    hemi.position.set(0, 1400, 0);
+    masterScene.add(hemi);
+
+    const sun = new THREE.DirectionalLight(night ? 0x93c5fd : 0xfffaf0, night ? 0.12 : 1.12);
+    sun.position.set(620, 1500, 760);
+    sun.castShadow = true;
+    const smap = isTouchDevice() ? 1024 : 1536;
+    sun.shadow.mapSize.set(smap, smap);
+    sun.shadow.camera.near = 100; sun.shadow.camera.far = 5000;
+    const dCam = 1800;
+    sun.shadow.camera.left = -dCam; sun.shadow.camera.right = dCam;
+    sun.shadow.camera.top = dCam; sun.shadow.camera.bottom = -dCam;
+    sun.shadow.bias = -0.0006;
+    masterScene.add(sun);
+
+    const groundMat = new THREE.MeshStandardMaterial({ color: night ? 0x1e293b : 0xdde5ef, roughness: 0.95, metalness: 0 });
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(12000, 12000), groundMat);
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.y = -0.8;
+    ground.receiveShadow = true;
+    masterScene.add(ground);
+
+    const gridHelper = new THREE.GridHelper(4000, 40, night ? 0x334155 : 0xc5d1e0, night ? 0x1e293b : 0xd5dfec);
+    gridHelper.position.y = -0.4;
+    masterScene.add(gridHelper);
+
+    const riserByFloor = [];
+    plans.forEach((p, idx) => {
+      const yOff = idx * stepY;
+      const subState = Object.assign({}, state3d, { _noBaseEnv: true });
+      const sub = buildScene(p.elements || [], subState, helpers);
+      const grp = new THREE.Group();
+      grp.position.set(0, yOff, 0);
+      // Mover solo geometría y luces puntuales de cada planta (evitar duplicar soles direccionales)
+      [...sub.scene.children].forEach((ch) => {
+        if (ch.isDirectionalLight || ch.isHemisphereLight) return;
+        sub.scene.remove(ch);
+        grp.add(ch);
+      });
+      // Forjado fino semitransparente bajo plantas superiores (dejando libre el hueco de escalera)
+      const fb = helpers.bbox(p.elements || []);
+      if (idx > 0 && fb) {
+        const slabMat = makeMat(night ? '#334155' : '#cbd5e1', 'liso', { roughness: 0.85, transparent: true, opacity: state3d.multiFloor === 'exploded' ? 0.55 : 0.88 });
+        boxMesh(grp, Math.max(80, fb.x2 - fb.x1 + 20), 12, Math.max(80, fb.y2 - fb.y1 + 20), slabMat, (fb.x1 + fb.x2) / 2, -6.5, (fb.y1 + fb.y2) / 2, { cast: false, receive: true });
+      }
+      if (fb) floorLabels.push({ name: p.name, x: fb.x1 - 25, y: (fb.y1 + fb.y2) / 2, z: yOff + 40 });
+      masterScene.add(grp);
+      sub.animTargets.forEach((fn) => animTargets.push(fn));
+
+      const risers = [];
+      (p.elements || []).forEach((e) => {
+        if (e.type === 'sym' && helpers.SYMBOLS[e.kind]?.riser) risers.push({ x: e.x, y: e.y, color: helpers.SYM_GROUPS[helpers.SYMBOLS[e.kind].group].color });
+        else if (e.type === 'furn' && e.kind === 'bajante') risers.push({ x: e.x, y: e.y, color: '#0284c7' });
+      });
+      riserByFloor.push({ yOff, risers });
+    });
+
+    // Conectar visualmente en vertical las bajantes/montantes que coinciden entre plantas en modo desplegado o apilado
+    for (let i = 0; i < riserByFloor.length - 1; i++) {
+      const low = riserByFloor[i], high = riserByFloor[i + 1];
+      low.risers.forEach((r1) => {
+        const match = high.risers.find((r2) => Math.hypot(r1.x - r2.x, r1.y - r2.y) < 35);
+        if (match) {
+          const hSpan = (high.yOff - low.yOff);
+          const pMat = makeMat(r1.color, 'liso', { roughness: 0.3, metalness: 0.3, transparent: true, opacity: 0.72 });
+          addMesh(masterScene, new THREE.CylinderGeometry(5, 5, hSpan, 14), pMat, (r1.x + match.x) / 2, low.yOff + hSpan / 2, (r1.y + match.y) / 2, false, false);
+        }
+      });
+    }
+
+    return { scene: masterScene, animTargets, floorLabels, floorCount: plans.length, stepY };
+  }
+
   function makeSceneKey(list, state3d, helpers) {
+    const mf = state3d.multiFloor && state3d.multiFloor !== 'single' && state3d.camMode !== 'fp' ? state3d.multiFloor : 'single';
+    const plansSig = mf !== 'single'
+      ? (helpers?.S?.()?.plans || []).filter((p) => p.scope !== 'exterior' && (p.elements || []).length > 0).map((p) => [p.id, p.name, p.elements])
+      : list;
     const cirKey = state3d.nightMode ? JSON.stringify(helpers?.S?.()?.electrical || {}) : '';
     return JSON.stringify([
-      list,
+      mf,
+      plansSig,
+      state3d.camMode === 'fp' ? 'fp' : 'orb',
       !!state3d.hideDemo, !!state3d.showFurn, !!state3d.showClima, !!state3d.showElec, !!state3d.showFonta, !!state3d.showDomo,
       state3d.showTecho !== false, state3d.showSuelo !== false, state3d.showEmpotrado !== false,
       !!state3d.nightMode, state3d.editable ? (state3d.sel3dId || '') : '', cirKey,
@@ -1031,21 +1147,29 @@ var Plan3D = window.Plan3D = (() => {
 
     const list = targetPlan.elements || [];
     const { bbox, centroid, clamp: clp, S } = helpers;
-    const b = bbox(list) || { x1: 0, y1: 0, x2: 800, y2: 600 };
+    const isFP = state3d.camMode === 'fp';
+    const mfMode = !isFP && state3d.multiFloor && state3d.multiFloor !== 'single' ? state3d.multiFloor : 'single';
+    const mfPlans = mfMode !== 'single' && S
+      ? (S().plans || []).filter((p) => p.scope !== 'exterior' && (p.elements || []).length > 0)
+      : [];
+    const allElemsForBbox = mfPlans.length > 1 ? mfPlans.flatMap((p) => p.elements || []) : list;
+    const b = bbox(allElemsForBbox) || { x1: 0, y1: 0, x2: 800, y2: 600 };
     const cx = (b.x1 + b.x2) / 2, cy = (b.y1 + b.y2) / 2;
-    const span = Math.max(b.x2 - b.x1, b.y2 - b.y1, 260);
+    const totalH = mfPlans.length > 1 ? (mfPlans.length - 1) * (mfMode === 'exploded' ? 430 : 265) + 250 : 250;
+    const span = Math.max(b.x2 - b.x1, b.y2 - b.y1, totalH * 1.15, 260);
 
     let st = canvasStates.get(canvas);
     if (!st) {
-      st = { key: '', scene: null, animTargets: [], camera: new THREE.PerspectiveCamera(58, W / H, 6, 9500) };
+      st = { key: '', scene: null, animTargets: [], floorLabels: [], camera: new THREE.PerspectiveCamera(58, W / H, 6, 14000) };
       canvasStates.set(canvas, st);
     }
     const newKey = makeSceneKey(list, state3d, helpers);
     if (st.key !== newKey || !st.scene) {
       disposeScene(st.scene);
-      const built = buildScene(list, state3d, helpers);
+      const built = mfPlans.length > 1 ? buildMultiFloorScene(mfPlans, state3d, helpers) : buildScene(list, state3d, helpers);
       st.scene = built.scene;
       st.animTargets = built.animTargets;
+      st.floorLabels = built.floorLabels || [];
       st.key = newKey;
     }
 
@@ -1053,11 +1177,10 @@ var Plan3D = window.Plan3D = (() => {
 
     const cam = st.camera;
     cam.aspect = W / H;
-    const isFP = state3d.camMode === 'fp';
     if (isFP) {
       cam.fov = clp(68 / clp(state3d.zoom || 1, 0.7, 1.5), 45, 82);
       cam.near = 6; cam.far = 6500;
-      const fx = state3d.fpX ?? cx, fy = state3d.fpY ?? cy, fz = state3d.eyeZ ?? 165;
+      const fx = state3d.fpX ?? cx, fy = state3d.fpY ?? cy, fz = state3d.eyeZ ?? 170;
       const yr = ((state3d.fpYaw ?? 0) * Math.PI) / 180;
       const pr = ((state3d.fpPitch ?? -3) * Math.PI) / 180;
       cam.position.set(fx, fz, fy);
@@ -1069,11 +1192,11 @@ var Plan3D = window.Plan3D = (() => {
       );
     } else {
       cam.fov = 42;
-      cam.near = 15; cam.far = 12000;
+      cam.near = 15; cam.far = 16000;
       const yaw = ((state3d.yaw ?? -35) * Math.PI) / 180;
       const pitch = (clp(state3d.pitch ?? 42, 12, 88) * Math.PI) / 180;
       const dist = (span * 1.38) / clp(state3d.zoom || 1, 0.45, 2.6);
-      const targetY = 55 * (state3d.wallCut ?? 0.85);
+      const targetY = mfPlans.length > 1 ? (totalH * 0.42) : (55 * (state3d.wallCut ?? 0.85));
       const horiz = Math.cos(pitch) * dist;
       cam.position.set(
         cx - Math.sin(yaw) * horiz,
@@ -1081,7 +1204,7 @@ var Plan3D = window.Plan3D = (() => {
         cy + Math.cos(yaw) * horiz
       );
       cam.up.set(0, 1, 0);
-      cam.lookAt(cx, targetY * 0.6, cy);
+      cam.lookAt(cx, mfPlans.length > 1 ? targetY * 0.85 : targetY * 0.6, cy);
     }
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld();
@@ -1098,7 +1221,21 @@ var Plan3D = window.Plan3D = (() => {
       return { x: (v.x * 0.5 + 0.5) * W, y: (-v.y * 0.5 + 0.5) * H };
     };
 
-    if (!isFP) {
+    if (!isFP && st.floorLabels && st.floorLabels.length > 1) {
+      ctx.font = '800 12.5px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      st.floorLabels.forEach((fl) => {
+        const p = proj2D(fl.x, fl.y, fl.z);
+        if (!p) return;
+        const w = ctx.measureText(fl.name).width + 18;
+        ctx.fillStyle = 'rgba(15,23,42,0.86)';
+        ctx.beginPath();
+        ctx.roundRect ? ctx.roundRect(p.x - w / 2, p.y - 12, w, 23, 6) : ctx.rect(p.x - w / 2, p.y - 12, w, 23);
+        ctx.fill();
+        ctx.fillStyle = '#fff';
+        ctx.fillText(fl.name, p.x, p.y + 3.5);
+      });
+    } else if (!isFP) {
       ctx.font = '700 13px Inter, sans-serif';
       ctx.textAlign = 'center';
       list.filter((e) => e.type === 'room' && e.points.length >= 3 && e.name).forEach((r) => {

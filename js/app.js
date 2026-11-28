@@ -4,11 +4,13 @@
    ========================================================= */
 const App = {
   current: null,
+  deferredInstallPrompt: null,
   views: { resumen: () => Dashboard, tareas: () => Tasks, gastos: () => Expenses, plano: () => Plan, obra: () => Obra, ajustes: () => Settings },
 
   init() {
     Store.load();
     this.applyTheme();
+    this.initPWA();
     $('#logoIcon').innerHTML = icon('home', 22);
     const mbLogo = $('#mbLogoIcon'); if (mbLogo) mbLogo.innerHTML = icon('home', 16);
     const mbSet = $('#mbSettings'); if (mbSet) mbSet.innerHTML = icon('settings', 19);
@@ -38,6 +40,47 @@ const App = {
 
     // Sincronización inicial prioritaria al abrir la app (bloquea cualquier auto-push hasta comprobar GitHub)
     GitHubSync.pull({ silent: true, isInitial: true });
+  },
+
+  initPWA() {
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      this.deferredInstallPrompt = e;
+      if (this.current === 'ajustes') Settings.show();
+    });
+    window.addEventListener('appinstalled', () => {
+      this.deferredInstallPrompt = null;
+      toast('Mi Reforma instalada como aplicación a pantalla completa', 'success');
+      if (this.current === 'ajustes') Settings.show();
+    });
+    window.addEventListener('offline', () => {
+      this.updateSyncUI();
+      toast('Modo sin cobertura activo: tus cambios se guardan en local y se subirán al volver la red', 'info');
+    });
+    window.addEventListener('online', () => {
+      this.updateSyncUI();
+    });
+  },
+
+  async installPWA() {
+    if (this.deferredInstallPrompt) {
+      this.deferredInstallPrompt.prompt();
+      await this.deferredInstallPrompt.userChoice.catch(() => {});
+      this.deferredInstallPrompt = null;
+      if (this.current === 'ajustes') Settings.show();
+      return;
+    }
+    Modal.open({
+      title: 'Instalar Mi Reforma a pantalla completa',
+      body: `<div class="callout" style="margin-bottom:10px">${icon('smartphone', 18)}
+        <div><b>En iPad y iPhone (Safari):</b><br>1. Toca el botón <b>Compartir</b> (cuadrado con flecha hacia arriba en la barra de Safari).<br>2. Elige <b>«Añadir a pantalla de inicio»</b>.<br>3. Ábrela desde el icono naranja: ganarás toda la pantalla sin barras de navegador y funcionará <b>incluso sin cobertura en el garaje u obra</b>.</div>
+      </div>
+      <p class="muted small" style="margin:0">En ordenador (Chrome / Edge): pulsa el icono de instalar en la derecha de la barra de direcciones.</p>`,
+      foot: `<button class="btn primary" data-modal-close>Entendido</button>`,
+    });
   },
 
   route() {

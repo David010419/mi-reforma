@@ -244,6 +244,15 @@ const Settings = (() => {
         case 'import': $('#importFile').click(); break;
         case 'csv': exportCSV(); break;
         case 'pdfReport': Plan.openReportModal(); break;
+        case 'installPwa': App.installPWA(); break;
+        case 'extPhotos': {
+          b.disabled = true;
+          const n = await PhotoStore.externalizeInlinePhotos();
+          b.disabled = false;
+          render();
+          toast(n ? `${n} foto(s) movidas a archivos externos en data/fotos/` : 'Todas las fotos ya están fuera de reforma.json', 'success');
+          break;
+        }
         case 'sample': if (confirm('Se reemplazarán tus datos por el proyecto de ejemplo. ¿Continuar?')) { Store.replace(sampleState()); location.reload(); } break;
         case 'reset': if (confirm('¿Borrar TODOS los datos y empezar un proyecto vacío? Te recomendamos exportar una copia antes.')) { Store.replace(emptyState()); location.reload(); } break;
       }
@@ -349,9 +358,11 @@ const Settings = (() => {
         </section>
 
         <section class="card scard">
-          <h3>${icon('download', 18)} Informes PDF y copias de seguridad</h3>
+          <h3>${icon('download', 18)} App Offline, PDF por gremios y copias</h3>
           <div class="btn-col">
-            <button class="btn primary" data-a="pdfReport">${icon('file', 16)} Generar Memoria Técnica de Planos (PDF)…</button>
+            <button class="btn primary" data-a="pdfReport">${icon('file', 16)} Pack de Planos PDF por Gremios…</button>
+            <button class="btn" data-a="installPwa">${icon('smartphone', 16)} Instalar App a pantalla completa (Offline)…</button>
+            <button class="btn" data-a="extPhotos">${icon('camera', 16)} Mover fotos antiguas fuera de reforma.json</button>
             <button class="btn" data-a="export">${icon('download', 16)} Exportar copia completa (.json)</button>
             <button class="btn" data-a="import">${icon('upload', 16)} Importar copia…</button>
             <button class="btn" data-a="csv">${icon('file', 16)} Exportar tareas a Excel (.csv)</button>

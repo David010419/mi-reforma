@@ -73,12 +73,21 @@ const Obra = (() => {
           Modal.open({
             title: esc(it.title || it.zone || 'Foto de obra'),
             wide: true,
-            body: `<img src="${it.photo}" alt="" style="width:100%;max-height:70vh;object-fit:contain;border-radius:10px;display:block">
+            body: `<img data-photo-ref="${esc(it.photo)}" src="${it.photo.startsWith('data:') ? it.photo : ''}" alt="" style="width:100%;max-height:70vh;object-fit:contain;border-radius:10px;display:block">
               <p class="muted" style="margin:12px 0 0">${fmtDate(it.date, true)} · ${esc(it.phase || '')}${it.zone ? ' · ' + esc(it.zone) : ''}</p>
               ${it.notes ? `<p style="margin:8px 0 0">${esc(it.notes).replace(/\n/g, '<br>')}</p>` : ''}`,
-            foot: `<button class="btn primary" data-modal-close>Cerrar</button>`,
+            foot: `<button class="btn" id="vPinToPlan">${icon('pin', 15)} Anclar chincheta en el plano</button><button class="btn primary" data-modal-close>Cerrar</button>`,
+            onOpen(card) {
+              PhotoStore.hydrate(card);
+              $('#vPinToPlan', card)?.addEventListener('click', () => {
+                Modal.close();
+                if (Plan.startPinForDiary) Plan.startPinForDiary(it.id);
+              });
+            },
           });
         }
+      } else if (act === 'pinDiary') {
+        if (Plan.startPinForDiary) Plan.startPinForDiary(id);
       } else if (act === 'editDiary') { openDiaryModal(S().diary.find((x) => x.id === id)); }
       else if (act === 'delDiary') { if (confirm('¿Eliminar esta entrada del diario?')) { S().diary = S().diary.filter((x) => x.id !== id); Store.save(); render(); } }
       else if (act === 'editContact') { openContactModal(S().contacts.find((x) => x.id === id)); }
@@ -151,18 +160,20 @@ const Obra = (() => {
       </div>
       ${list.length ? `<div class="diary-grid">${list.map((d) => `
         <article class="card dentry" data-id="${d.id}">
-          ${d.photo ? `<div class="de-photo" data-oa="viewPhoto"><img src="${d.photo}" alt="" loading="lazy"><span class="de-phase">${esc(d.phase || 'Durante')}</span></div>` : `<div class="de-nophoto"><span class="de-phase">${esc(d.phase || 'Nota')}</span></div>`}
+          ${d.photo ? `<div class="de-photo" data-oa="viewPhoto"><img data-photo-ref="${esc(d.photo)}" src="${d.photo.startsWith('data:') ? d.photo : ''}" alt="" loading="lazy"><span class="de-phase">${esc(d.phase || 'Durante')}</span></div>` : `<div class="de-nophoto"><span class="de-phase">${esc(d.phase || 'Nota')}</span></div>`}
           <div class="de-body">
             <div class="de-meta"><span>${fmtDate(d.date, true)}</span>${d.zone ? `<span class="tagc" style="--c:${catColor(d.zone)}">${esc(d.zone)}</span>` : ''}</div>
             <h4>${esc(d.title || 'Sin título')}</h4>
             ${d.notes ? `<p>${esc(d.notes)}</p>` : ''}
             <div class="de-foot">
+              <button class="btn sm ghost" data-oa="pinDiary" title="Anclar esta foto/nota en un punto exacto del plano">${icon('pin', 14)} En plano</button>
               <button class="btn sm ghost" data-oa="editDiary">${icon('edit', 14)} Editar</button>
               <button class="btn sm ghost danger-txt" data-oa="delDiary">${icon('trash', 14)}</button>
             </div>
           </div>
         </article>`).join('')}</div>`
         : `<div class="empty card">${icon('camera', 42)}<h3>Diario de obra vacío</h3><p>Haz fotos desde el móvil de las rozas, tuberías, cables y avances antes de cerrar paredes.</p></div>`}`;
+    PhotoStore.hydrate(content);
   }
 
   function compressImage(file, maxDim = 1200, quality = 0.72) {
@@ -200,12 +211,13 @@ const Obra = (() => {
             <button type="button" class="btn" id="dPhotoPick">${icon('camera', 16)} ${photoData ? 'Cambiar foto' : 'Hacer / elegir foto'}</button>
             ${photoData ? `<button type="button" class="btn danger sm" id="dPhotoClear">${icon('trash', 14)} Quitar</button>` : ''}
           </div>
-          <div id="dPhotoPrev">${photoData ? `<img src="${photoData}" style="margin-top:8px;max-height:180px;border-radius:10px;display:block">` : ''}</div>
+          <div id="dPhotoPrev">${photoData ? `<img data-photo-ref="${esc(photoData)}" src="${photoData.startsWith('data:') ? photoData : ''}" style="margin-top:8px;max-height:180px;border-radius:10px;display:block">` : ''}</div>
         </div>
         <label class="field span2"><span>Notas</span><textarea name="notes" rows="3" placeholder="Medidas de tubos, altura de cajas, incidencias…">${esc(d.notes)}</textarea></label>
       </form>`,
       foot: `<button class="btn" data-modal-close>Cancelar</button><button class="btn primary" id="dSave">${icon('check', 16)} Guardar</button>`,
       onOpen(card) {
+        PhotoStore.hydrate(card);
         const inp = $('#dPhotoInp', card), prev = $('#dPhotoPrev', card);
         $('#dPhotoPick', card).addEventListener('click', () => inp.click());
         const clr = $('#dPhotoClear', card);
@@ -213,17 +225,19 @@ const Obra = (() => {
         inp.addEventListener('change', async () => {
           const f = inp.files[0]; if (!f) return;
           try {
-            photoData = await compressImage(f, 1200, 0.72);
+            photoData = await compressImage(f, 1280, 0.74);
             prev.innerHTML = `<img src="${photoData}" style="margin-top:8px;max-height:180px;border-radius:10px;display:block">`;
           } catch (e) { toast('No se pudo procesar la foto', 'error'); }
         });
-        $('#dSave', card).addEventListener('click', () => {
+        $('#dSave', card).addEventListener('click', async () => {
           const form = $('#diaryForm', card); if (!form.reportValidity()) return;
+          const btn = $('#dSave', card); btn.disabled = true;
           const fd = new FormData(form);
-          const data = { date: fd.get('date'), phase: fd.get('phase'), title: String(fd.get('title')).trim(), zone: String(fd.get('zone')).trim(), notes: String(fd.get('notes')).trim(), photo: photoData };
+          const storedRef = photoData ? await PhotoStore.savePhoto(photoData, 'd_' + d.id) : '';
+          const data = { date: fd.get('date'), phase: fd.get('phase'), title: String(fd.get('title')).trim(), zone: String(fd.get('zone')).trim(), notes: String(fd.get('notes')).trim(), photo: storedRef };
           if (isNew) S().diary.unshift(Object.assign(d, data));
           else Object.assign(item, data);
-          Store.save(); Modal.close(); render(); toast('Entrada guardada', 'success');
+          Store.save(); Modal.close(); render(); toast('Entrada guardada (foto externa optimizada)', 'success');
         });
       },
     });
@@ -352,11 +366,11 @@ const Obra = (() => {
         ${rooms.length ? `<h4 style="margin:8px 0">${icon('roomrect', 16)} Acabados por estancia</h4>
         <div class="plan-calc-list">${rooms.map((x, idx) => `
           <div class="pcalc-row">
-            <div><b>${esc(x.r.name || 'Estancia')}</b> <small class="muted">(${esc(x.planName)} · ${fmtNum(x.r.area)} m²)</small></div>
+            <div><b>${esc(x.r.name || 'Estancia')}</b> <small class="muted">(${esc(x.planName)} · ${fmtNum(x.r.area)} m² útiles${x.r.doorsCount ? ` · descuenta ${x.r.doorsCount} puerta(s)` : ''})</small></div>
             <div class="pcalc-btns">
               <button class="btn sm" data-add-calc="floor" data-idx="${idx}">+ Suelo (${fmtNum(x.r.area * 1.1)} m² con 10%)</button>
-              <button class="btn sm" data-add-calc="skirting" data-idx="${idx}">+ Rodapié (${fmtNum(x.r.perim * 1.1)} m)</button>
-              <button class="btn sm" data-add-calc="paint" data-idx="${idx}">+ Paredes (${fmtNum(x.r.perim * (x.r.ceiling / 100))} m²)</button>
+              <button class="btn sm" data-add-calc="skirting" data-idx="${idx}">+ Rodapié neto (${fmtNum((x.r.skirtingNet ?? x.r.perim) * 1.1)} m)</button>
+              <button class="btn sm" data-add-calc="paint" data-idx="${idx}">+ Paredes netas (${fmtNum(x.r.wallsNet ?? (x.r.perim * (x.r.ceiling / 100)))} m²)</button>
             </div>
           </div>`).join('')}</div>` : ''}
         ${instItems.length ? `<h4 style="margin:16px 0 8px">${icon('bolt', 16)} Tuberías, cables, conductos, bajantes y mecanismos</h4>
@@ -381,8 +395,13 @@ const Obra = (() => {
           const type = b.dataset.addCalc;
           let item;
           if (type === 'floor') item = { name: x.r.floor || `Suelo ${x.r.name}`, zone: x.r.name, qty: r1(x.r.area * 1.1), unit: 'm²', notes: 'Calculado desde plano (+10% merma)' };
-          else if (type === 'skirting') item = { name: `Rodapié ${x.r.name}`, zone: x.r.name, qty: r1(x.r.perim * 1.1), unit: 'm', notes: 'Perímetro +10% merma' };
-          else item = { name: `Pintura / revestimiento ${x.r.name}`, zone: x.r.name, qty: r1(x.r.perim * (x.r.ceiling / 100)), unit: 'm²', notes: `Altura techo ${x.r.ceiling} cm` };
+          else if (type === 'skirting') {
+            const sk = x.r.skirtingNet ?? x.r.perim;
+            item = { name: `Rodapié ${x.r.name}`, zone: x.r.name, qty: r1(sk * 1.1), unit: 'm', notes: `Perímetro neto sin puertas (${fmtNum(sk, 2)} m) + 10% merma` };
+          } else {
+            const wn = x.r.wallsNet ?? (x.r.perim * (x.r.ceiling / 100));
+            item = { name: `Pintura / revestimiento ${x.r.name}`, zone: x.r.name, qty: r1(wn), unit: 'm²', notes: `Superficie neta descontando huecos (h=${x.r.ceiling} cm)` };
+          }
           S().materials.unshift(Object.assign({ id: uid(), unitPrice: 0, store: '', ref: '', status: 'Elegido' }, item));
           Store.save(); render(); b.disabled = true; b.innerHTML = `${icon('check', 13)} Añadido`;
           toast(`Añadido: <b>${esc(item.name)}</b>`, 'success');
@@ -671,7 +690,18 @@ const Obra = (() => {
     });
   }
 
+  function isElementLive(el, planElements = null) {
+    if (!el) return false;
+    if (!isCircuitLive(inferCircuitId(el))) return false;
+    if (el.switchOn === false) return false;
+    if (Array.isArray(planElements)) {
+      const controllers = planElements.filter((s) => s.type === 'sym' && Array.isArray(s.switchTargets) && s.switchTargets.includes(el.id));
+      if (controllers.length > 0 && controllers.every((s) => s.switchOn === false)) return false;
+    }
+    return true;
+  }
+
   function openTab(tab) { ui.tab = tab; location.hash = '#obra'; setTimeout(() => render(), 30); }
 
-  return { init, show: render, render, openTab, isCircuitLive, inferCircuitId, DEFAULT_WATTS };
+  return { init, show: render, render, openTab, isCircuitLive, isElementLive, inferCircuitId, DEFAULT_WATTS, compressImage };
 })();

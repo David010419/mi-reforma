@@ -206,6 +206,10 @@ const ICONS = {
   lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
   unlock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.4-2"/>',
   walk: '<circle cx="13" cy="4.5" r="2"/><path d="M9 21l2-6 3 2v4M11 15l1.5-5L16 12l3-1M9.5 11l3-1.5"/>',
+  onion: '<path d="M12 3l9 4.5-9 4.5-9-4.5L12 3z"/><path d="M3 12.5l9 4.5 9-4.5" stroke-dasharray="2.5 2.5"/><path d="M3 17l9 4.5 9-4.5" opacity=".55"/>',
+  wand: '<path d="M15 4V2M15 16v-2M8 9h2M20 9h2M17.8 11.8L19 13M17.8 6.2L19 5M3 21l9-9M12.2 6.2L11 5"/>',
+  building: '<rect x="4" y="3" width="16" height="18" rx="1.5"/><path d="M4 9h16M4 15h16M9 21v-3h6v3"/>',
+  smartphone: '<rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M12 18h.01"/>',
 };
 function icon(name, size = 18, cls = '') {
   return `<svg class="ic ${cls}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ''}</svg>`;
@@ -852,6 +856,40 @@ const GitHubSync = (() => {
     return { fullName: repo.full_name, priv: repo.private, push: !!(repo.permissions && repo.permissions.push) };
   }
 
+  async function uploadRepoBinary(repoRelPath, dataUrl) {
+    if (!isConfigured() || !dataUrl || !dataUrl.startsWith('data:')) return null;
+    const b64 = dataUrl.split(',')[1] || '';
+    if (!b64) return null;
+    const cleanPath = repoRelPath.replace(/^\/+/, '').split('/').map(encodeURIComponent).join('/');
+    const url = `https://api.github.com/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}/contents/${cleanPath}`;
+    const branch = cfg.branch || 'main';
+    let existingSha = null;
+    try {
+      const chk = await fetch(`${url}?ref=${encodeURIComponent(branch)}&_=${Date.now()}`, { headers: headers(), cache: 'no-store' });
+      if (chk.ok) { const j = await chk.json(); existingSha = j.sha || null; }
+    } catch (_) {}
+    const payload = { message: `Subir foto de obra (${repoRelPath})`, content: b64, branch };
+    if (existingSha) payload.sha = existingSha;
+    const res = await fetch(url, {
+      method: 'PUT',
+      headers: Object.assign({ 'Content-Type': 'application/json' }, headers()),
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return repoRelPath;
+  }
+
+  async function fetchRepoImageDataUrl(repoRelPath) {
+    if (!cfg.owner || !cfg.repo) return repoRelPath;
+    const cleanPath = repoRelPath.replace(/^\/+/, '').split('/').map(encodeURIComponent).join('/');
+    const url = `https://api.github.com/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}/contents/${cleanPath}?ref=${encodeURIComponent(cfg.branch || 'main')}`;
+    const res = await fetch(url, { headers: headers() });
+    if (!res.ok) return repoRelPath;
+    const j = await res.json();
+    if (j && j.content) return `data:image/jpeg;base64,${j.content.replace(/\s/g, '')}`;
+    return j.download_url || repoRelPath;
+  }
+
   // Al volver a la pestaña / desbloquear móvil o iPad, comprobar siempre primero si hay cambios nuevos en GitHub
   const pullOnWake = () => {
     if (document.visibilityState === 'hidden') return;
@@ -862,17 +900,193 @@ const GitHubSync = (() => {
   document.addEventListener('visibilitychange', pullOnWake);
   window.addEventListener('focus', pullOnWake);
   window.addEventListener('online', () => {
+    PhotoStore.flushPending().catch(() => {});
     if (isConfigured()) pull({ silent: true }).then(() => { if (meta.dirtySinceSync && cfg.auto) push({ silent: true }); });
   });
 
   return {
     get cfg() { return cfg; },
-    get status() { return status; },
+    get status() { return navigator.onLine === false ? 'offline' : status; },
     get lastSync() { return lastSync; },
     get lastError() { return lastError; },
     isConfigured, saveCfg, pull, push, schedulePush, test, openHistoryModal, markDirty, saveMeta,
+    uploadRepoBinary, fetchRepoImageDataUrl,
     on(fn) { subs.push(fn); },
   };
+})();
+
+/* ---------- Almacén externo de fotos (IndexedDB offline + subida a data/fotos/ en GitHub) ---------- */
+const PhotoStore = (() => {
+  const DB_NAME = 'mi-reforma-photos-v1';
+  const STORE_NAME = 'photos';
+  const PENDING_KEY = 'mi-reforma:pending-photos:v1';
+  const memCache = new Map();
+  let dbProm = null;
+
+  function openDB() {
+    if (dbProm) return dbProm;
+    if (typeof indexedDB === 'undefined') return Promise.resolve(null);
+    dbProm = new Promise((resolve) => {
+      try {
+        const req = indexedDB.open(DB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(STORE_NAME)) db.createObjectStore(STORE_NAME);
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => resolve(null);
+      } catch (_) { resolve(null); }
+    });
+    return dbProm;
+  }
+
+  async function putLocal(key, dataUrl) {
+    memCache.set(key, dataUrl);
+    const db = await openDB();
+    if (!db) return;
+    await new Promise((resolve) => {
+      try {
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        tx.objectStore(STORE_NAME).put(dataUrl, key);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+      } catch (_) { resolve(); }
+    });
+  }
+
+  async function getLocal(key) {
+    if (memCache.has(key)) return memCache.get(key);
+    const db = await openDB();
+    if (!db) return null;
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(STORE_NAME, 'readonly');
+        const req = tx.objectStore(STORE_NAME).get(key);
+        req.onsuccess = () => {
+          if (req.result) memCache.set(key, req.result);
+          resolve(req.result || null);
+        };
+        req.onerror = () => resolve(null);
+      } catch (_) { resolve(null); }
+    });
+  }
+
+  function addPending(id) {
+    const arr = safeJSON(localStorage.getItem(PENDING_KEY)) || [];
+    if (!arr.includes(id)) {
+      arr.push(id);
+      try { localStorage.setItem(PENDING_KEY, JSON.stringify(arr)); } catch (_) {}
+    }
+  }
+
+  function removePending(id) {
+    const arr = (safeJSON(localStorage.getItem(PENDING_KEY)) || []).filter((x) => x !== id);
+    try { localStorage.setItem(PENDING_KEY, JSON.stringify(arr)); } catch (_) {}
+  }
+
+  async function savePhoto(dataUrl, customId = null) {
+    if (!dataUrl) return '';
+    if (!dataUrl.startsWith('data:')) return dataUrl;
+    const id = customId || ('f_' + uid());
+    const relPath = `data/fotos/${id}.jpg`;
+    await putLocal(relPath, dataUrl);
+    if (GitHubSync.isConfigured() && navigator.onLine !== false) {
+      try {
+        await GitHubSync.uploadRepoBinary(relPath, dataUrl);
+        removePending(id);
+        return relPath;
+      } catch (_) {
+        addPending(id);
+        return relPath;
+      }
+    }
+    if (GitHubSync.isConfigured()) addPending(id);
+    return relPath;
+  }
+
+  async function flushPending() {
+    if (!GitHubSync.isConfigured() || navigator.onLine === false) return 0;
+    const arr = safeJSON(localStorage.getItem(PENDING_KEY)) || [];
+    let uploaded = 0;
+    for (const id of arr) {
+      const relPath = `data/fotos/${id}.jpg`;
+      const dataUrl = await getLocal(relPath);
+      if (!dataUrl) { removePending(id); continue; }
+      try {
+        await GitHubSync.uploadRepoBinary(relPath, dataUrl);
+        removePending(id);
+        uploaded++;
+      } catch (_) {}
+    }
+    return uploaded;
+  }
+
+  async function resolve(ref) {
+    if (!ref) return '';
+    if (ref.startsWith('data:') || ref.startsWith('blob:') || /^https?:/i.test(ref)) return ref;
+    const cached = await getLocal(ref);
+    if (cached) return cached;
+    // Intentar primero ruta relativa estática (GitHub Pages / servidor local)
+    try {
+      const r = await fetch(ref);
+      if (r.ok) {
+        const blob = await r.blob();
+        const dataUrl = await new Promise((res) => {
+          const fr = new FileReader();
+          fr.onload = () => res(fr.result);
+          fr.onerror = () => res(ref);
+          fr.readAsDataURL(blob);
+        });
+        if (typeof dataUrl === 'string' && dataUrl.startsWith('data:')) await putLocal(ref, dataUrl);
+        return dataUrl;
+      }
+    } catch (_) {}
+    // Respaldo para repositorios privados usando API de GitHub
+    if (GitHubSync.isConfigured()) {
+      try {
+        const apiSrc = await GitHubSync.fetchRepoImageDataUrl(ref);
+        if (apiSrc && apiSrc.startsWith('data:')) await putLocal(ref, apiSrc);
+        return apiSrc;
+      } catch (_) {}
+    }
+    return ref;
+  }
+
+  function hydrate(container = document) {
+    if (!container) return;
+    $$('img[data-photo-ref]', container).forEach((img) => {
+      const ref = img.dataset.photoRef;
+      if (!ref || img.dataset.hydratedRef === ref) return;
+      img.dataset.hydratedRef = ref;
+      if (ref.startsWith('data:')) { img.src = ref; return; }
+      const mem = memCache.get(ref);
+      if (mem) { img.src = mem; return; }
+      resolve(ref).then((src) => { if (src && img.isConnected) img.src = src; });
+    });
+  }
+
+  async function externalizeInlinePhotos() {
+    if (!Store.state) return 0;
+    let moved = 0;
+    for (const d of (Store.state.diary || [])) {
+      if (d.photo && d.photo.startsWith('data:')) {
+        d.photo = await savePhoto(d.photo, 'd_' + d.id);
+        moved++;
+      }
+    }
+    for (const p of (Store.state.plans || [])) {
+      for (const el of (p.elements || [])) {
+        if (el.type === 'pin' && el.photo && el.photo.startsWith('data:')) {
+          el.photo = await savePhoto(el.photo, 'p_' + el.id);
+          moved++;
+        }
+      }
+    }
+    if (moved > 0) Store.saveNow();
+    return moved;
+  }
+
+  return { savePhoto, resolve, hydrate, flushPending, externalizeInlinePhotos };
 })();
 
 /* ---------- Almacenamiento ---------- */

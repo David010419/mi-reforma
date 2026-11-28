@@ -217,7 +217,7 @@ const Plan = (() => {
   const PUIKEY = 'mi-reforma:ui:plan';
   const DEF_LAYERS = { grid: true, rooms: true, walls: true, openings: true, furn: true, elec: true, fonta: true, clima: true, domo: true, instTecho: true, instSuelo: true, instEmpotrado: true, dims: true, text: true, pins: true, sketch: true };
   const savedPui = safeJSON(localStorage.getItem(PUIKEY)) || {};
-  const pui = Object.assign({ grid: 5, snap: true, ortho: true, autoDims: true, wallThick: 15, wallStatus: 'existente', viewPreset: 'todo', ductKind: 'impulsion', ductWidth: 26, ductHeight: 242, ductRoute: 'techo', ductVis: 'empotrado', pencilOnly: false, sketchColor: '#ef4444', sketchSize: 4, panelHidden: false }, savedPui);
+  const pui = Object.assign({ grid: 5, snap: true, ortho: true, autoDims: true, wallThick: 15, wallStatus: 'existente', viewPreset: 'todo', ductKind: 'impulsion', ductWidth: 26, ductHeight: 242, ductRoute: 'techo', ductVis: 'empotrado', pencilOnly: false, sketchColor: '#ef4444', sketchSize: 4, panelHidden: false, onionOn: false, onionPlanId: 'auto', onionOpacity: 0.34, onionSnap: true }, savedPui);
   pui.layers = Object.assign({}, DEF_LAYERS, savedPui.layers || {});
   const savePui = () => localStorage.setItem(PUIKEY, JSON.stringify(pui));
 
@@ -227,14 +227,15 @@ const Plan = (() => {
   let cursor = null, lastShift = false, snapInd = null, hoverOpen = null, spaceDown = false;
   let undoStack = [], redoStack = [], fitted = false, raf = 0, pinch = null;
   let compareId = null, compareOpacity = 0.35, calib = null, tapGesture = null, pencilHintShown = false;
+  let linkSwitchId = null, pendingDiaryPinId = null;
   let multiSel = new Set(), multiMode = false;
   let quickState = { pt: null, chainIds: [], turnSign: 0, len: 350, angle: 0, roomName: '', roomW: 360, roomH: 300 };
   let sim2d = { doors: 0, windows: 0, shutters: 0, kitchen: 0, lights: false };
   let inline3d = {
     active: false, transitioning: false, camMode: 'fp',
     yaw: -32, pitch: 42, zoom: 1, wallCut: 0.92, hideDemo: true,
-    fpX: 0, fpY: 0, fpYaw: 0, fpPitch: -3, eyeZ: 165,
-    nightMode: false, editable: true, sel3dId: null, _hitList: [],
+    fpX: 0, fpY: 0, fpYaw: 0, fpPitch: -3, eyeZ: 170,
+    nightMode: false, editable: true, sel3dId: null, multiFloor: 'single', _hitList: [],
   };
   const pointers = new Map();
   const MIN_S = 0.04, MAX_S = 8;
@@ -705,7 +706,7 @@ const Plan = (() => {
         const pull = 34 * sim2d.kitchen;
         extra += `<rect x="${-f.w / 2 + 3}" y="${f.h / 2}" width="${f.w - 6}" height="${pull}" fill="#f97316" fill-opacity=".22" stroke="#ea580c" stroke-width="${px(1.3)}" stroke-dasharray="${px(4)} ${px(3)}" pointer-events="none"/>`;
       }
-      if (sim2d.lights && f.kind === 'espejoLed' && Obra.isCircuitLive(Obra.inferCircuitId(f) || 'c1')) {
+      if (sim2d.lights && f.kind === 'espejoLed' && Obra.isElementLive(f, list)) {
         extra += `<ellipse cx="0" cy="0" rx="${f.w * 0.7}" ry="${f.w * 0.45}" fill="url(#lightGlow2d)" pointer-events="none"/>`;
       }
       out += `<g data-id="${f.id}" transform="translate(${f.x} ${f.y}) rotate(${f.angle || 0})">${furnShape(f, s, th)}${extra}</g>`;
@@ -757,16 +758,42 @@ const Plan = (() => {
         }));
       }
     }
-    // Instalaciones (con simulación de halos de luz en 2D respetando el Cuadro Eléctrico)
+    // Líneas curvas discontinuas de encendido eléctrico (interruptor / conmutador -> puntos de luz / espejo LED)
+    if (L.elec !== false) {
+      const byAnyId = new Map(list.map((x) => [x.id, x]));
+      vis.filter((e) => e.type === 'sym' && Array.isArray(e.switchTargets) && e.switchTargets.length).forEach((sw) => {
+        const swOff = sw.switchOn === false;
+        sw.switchTargets.forEach((tid) => {
+          const tg = byAnyId.get(tid);
+          if (!tg || tg.x === undefined || tg.y === undefined) return;
+          const dx = tg.x - sw.x, dy = tg.y - sw.y, d = Math.hypot(dx, dy);
+          if (d < 2) return;
+          const bend = Math.min(48, d * 0.24);
+          const cx0 = (sw.x + tg.x) / 2 - (dy / d) * bend;
+          const cy0 = (sw.y + tg.y) / 2 + (dx / d) * bend;
+          out += `<path d="M${sw.x} ${sw.y} Q${cx0} ${cy0} ${tg.x} ${tg.y}" fill="none" stroke="${swOff ? '#94a3b8' : '#d97706'}" stroke-opacity="${swOff ? '.55' : '.85'}" stroke-width="${px(1.5)}" stroke-dasharray="${px(5)} ${px(3.5)}" pointer-events="none"/>`;
+        });
+      });
+      const blockedSw = findDoorBlockedSwitches(list);
+      blockedSw.forEach((info) => {
+        const y = byAnyId.get(info.switchId);
+        if (y) out += `<circle cx="${y.x}" cy="${y.y}" r="${px(14)}" fill="none" stroke="#ef4444" stroke-width="${px(2)}" stroke-dasharray="${px(3)} ${px(2.5)}" pointer-events="none"/>`;
+      });
+    }
+    // Instalaciones (con simulación de halos de luz en 2D respetando Cuadro Eléctrico e interruptores)
     if (sim2d.lights) {
       vis.filter((e) => e.type === 'sym' && ['luz', 'foco', 'tiraLed', 'aplique'].includes(e.kind)).forEach((y) => {
-        if (Obra.isCircuitLive(Obra.inferCircuitId(y))) {
+        if (Obra.isElementLive(y, list)) {
           const rad = y.kind === 'foco' ? 95 : 155;
           out += `<circle cx="${y.x}" cy="${y.y}" r="${rad}" fill="url(#lightGlow2d)" pointer-events="none"/>`;
         }
       });
     }
-    vis.filter((e) => e.type === 'sym').forEach((y) => { out += `<g data-id="${y.id}" transform="translate(${y.x} ${y.y})">${symShape(y, s, th)}</g>`; });
+    vis.filter((e) => e.type === 'sym').forEach((y) => {
+      const offBadge = (['interruptor', 'conmutador', 'sensorPres'].includes(y.kind) && y.switchOn === false)
+        ? `<circle cx="${px(7)}" cy="${-px(7)}" r="${px(3.5)}" fill="#ef4444" stroke="${th.bg}" stroke-width="${px(1)}"/>` : '';
+      out += `<g data-id="${y.id}" transform="translate(${y.x} ${y.y})">${symShape(y, s, th)}${offBadge}</g>`;
+    });
     // Cotas
     vis.filter((e) => e.type === 'dim').forEach((d) => { out += `<g data-id="${d.id}">${dimShape(d, s, th)}</g>`; });
     // Textos
@@ -779,14 +806,27 @@ const Plan = (() => {
       out += `<polyline points="${pts}" fill="none" stroke="${k.color || '#ef4444'}" stroke-width="${Math.max(px(1.5), k.size || 4)}" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>`;
       out += `<polyline data-id="${k.id}" points="${pts}" fill="none" stroke="transparent" stroke-width="${Math.max(px(14), (k.size || 4) * 2.5)}"/>`;
     });
-    // Pines de tareas / incidencias
+    // Pines de tareas / incidencias / chinchetas de fotos de rozas
     vis.filter((e) => e.type === 'pin').forEach((p) => {
       const task = p.taskId ? S().tasks.find((x) => x.id === p.taskId) : null;
-      const col = task ? Tasks.statusOf(task.status).color : (p.color || '#ef4444');
-      const r = px(11), lbl = p.label || (task ? task.title : 'Incidencia');
-      out += `<g data-id="${p.id}" transform="translate(${p.x} ${p.y})">
+      const diaryIt = p.diaryId ? (S().diary || []).find((x) => x.id === p.diaryId) : null;
+      const hasPhoto = !!(p.photo || (diaryIt && diaryIt.photo));
+      const col = hasPhoto ? '#0284c7' : task ? Tasks.statusOf(task.status).color : (p.color || '#ef4444');
+      const r = px(11.5);
+      const lbl = p.label || (diaryIt ? diaryIt.title : (task ? task.title : (hasPhoto ? 'Foto rozas' : 'Incidencia')));
+      let cone = '';
+      if (hasPhoto && p.showCone !== false) {
+        const ca = ((p.camAngle ?? 0) * Math.PI) / 180, sp = 0.48, cl = Math.max(48, px(36));
+        const x1c = Math.cos(ca - sp) * cl, y1c = Math.sin(ca - sp) * cl;
+        const x2c = Math.cos(ca + sp) * cl, y2c = Math.sin(ca + sp) * cl;
+        cone = `<path d="M0 0 L${x1c} ${y1c} A${cl} ${cl} 0 0 1 ${x2c} ${y2c} Z" fill="#0ea5e9" fill-opacity=".22" stroke="#0284c7" stroke-opacity=".55" stroke-width="${px(1)}" pointer-events="none"/>`;
+      }
+      out += `<g data-id="${p.id}" data-photo-pin="${hasPhoto ? '1' : ''}" transform="translate(${p.x} ${p.y})">
+        ${cone}
         <path d="M0 0 C${-r * 0.9} ${-r * 1.1} ${-r} ${-r * 1.9} 0 ${-r * 2.4} C${r} ${-r * 1.9} ${r * 0.9} ${-r * 1.1} 0 0 Z" fill="${col}" stroke="${th.bg}" stroke-width="${px(1.8)}"/>
-        <circle cy="${-r * 1.5}" r="${r * 0.36}" fill="#fff"/>
+        ${hasPhoto
+          ? `<rect x="${-r * 0.48}" y="${-r * 1.82}" width="${r * 0.96}" height="${r * 0.66}" rx="${r * 0.14}" fill="#fff"/><circle cy="${-r * 1.49}" r="${r * 0.2}" fill="${col}"/>`
+          : `<circle cy="${-r * 1.5}" r="${r * 0.36}" fill="#fff"/>`}
         <text y="${px(11)}" text-anchor="middle" font-size="${px(9.5)}" font-weight="700" fill="${th.text}" paint-order="stroke" stroke="${th.bg}" stroke-width="${px(3)}" stroke-linejoin="round" pointer-events="none">${esc(lbl.length > 22 ? lbl.slice(0, 21) + '…' : lbl)}</text>
       </g>`;
     });
@@ -809,12 +849,62 @@ const Plan = (() => {
     return Number.isFinite(x1) ? { x1, y1, x2, y2 } : null;
   }
 
+  function ptSegDist(px, py, ax, ay, bx, by) {
+    const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy;
+    if (L2 < 1e-6) return Math.hypot(px - ax, py - ay);
+    const t = clamp(((px - ax) * dx + (py - ay) * dy) / L2, 0, 1);
+    return Math.hypot(px - (ax + dx * t), py - (ay + dy * t));
+  }
+
+  function roomNetMetrics(r, list) {
+    const pts = r.points || [];
+    const area = pts.length >= 3 ? polyArea(pts) / 10000 : 0;
+    const perim = pts.length >= 3 ? polyPerim(pts) / 100 : 0;
+    const ceiling = r.ceiling || 250;
+    const wallMap = new Map(list.filter((e) => e.type === 'wall').map((w) => [w.id, w]));
+    let doorWidthM = 0, openingsAreaM2 = 0, doorsCount = 0, windowsCount = 0;
+    if (pts.length >= 3) {
+      list.forEach((o) => {
+        if (o.type !== 'door' && o.type !== 'window') return;
+        const w = wallMap.get(o.wallId);
+        if (!w) return;
+        const gx = w.x1 + (w.x2 - w.x1) * o.t;
+        const gy = w.y1 + (w.y2 - w.y1) * o.t;
+        const tol = Math.max(28, (w.thick || 15) / 2 + 18);
+        let touches = false;
+        for (let i = 0; i < pts.length; i++) {
+          const [ax, ay] = pts[i], [bx, by] = pts[(i + 1) % pts.length];
+          if (ptSegDist(gx, gy, ax, ay, bx, by) <= tol) { touches = true; break; }
+        }
+        if (!touches) return;
+        const ow = (o.width || 80) / 100;
+        const oh = Math.min(ceiling, o.height || (o.type === 'door' ? 210 : 120)) / 100;
+        openingsAreaM2 += ow * oh;
+        if (o.type === 'door') { doorWidthM += ow; doorsCount++; }
+        else windowsCount++;
+      });
+    }
+    const wallsGross = perim * (ceiling / 100);
+    return {
+      area,
+      perim,
+      ceiling,
+      skirtingNet: Math.max(0, perim - doorWidthM),
+      wallsGross,
+      wallsNet: Math.max(0, wallsGross - openingsAreaM2),
+      openingsArea: openingsAreaM2,
+      doorWidthM,
+      doorsCount,
+      windowsCount,
+    };
+  }
+
   function stats(p) {
-    const list = p.elements;
-    const rooms = list.filter((e) => e.type === 'room' && e.points.length >= 3).map((r) => ({
-      id: r.id, name: r.name, color: r.color, floor: r.floor, ceiling: r.ceiling || 250,
-      area: polyArea(r.points) / 10000, perim: polyPerim(r.points) / 100,
-    }));
+    const list = p.elements || [];
+    const rooms = list.filter((e) => e.type === 'room' && e.points.length >= 3).map((r) => {
+      const m = roomNetMetrics(r, list);
+      return Object.assign({ id: r.id, name: r.name, color: r.color, floor: r.floor, ceiling: m.ceiling }, m);
+    });
     const walls = {};
     list.filter((e) => e.type === 'wall').forEach((w) => {
       const k = w.status || 'existente';
@@ -830,6 +920,233 @@ const Plan = (() => {
       windows: list.filter((e) => e.type === 'window').length,
       furn: list.filter((e) => e.type === 'furn').length,
     };
+  }
+
+  function getOnionPlan(cur = plan()) {
+    if (!pui.onionOn) return null;
+    const interiors = S().plans.filter((p) => p.id !== cur.id);
+    if (!interiors.length) return null;
+    if (pui.onionPlanId && pui.onionPlanId !== 'auto') {
+      return interiors.find((p) => p.id === pui.onionPlanId) || null;
+    }
+    const all = S().plans;
+    const idx = all.findIndex((p) => p.id === cur.id);
+    if (idx > 0) return all[idx - 1];
+    return all[idx + 1] || interiors[0];
+  }
+
+  function renderOnionFloor(refPlan, s) {
+    if (!refPlan || !Array.isArray(refPlan.elements)) return '';
+    const px = (v) => v / s;
+    const op = clamp(num(pui.onionOpacity, 0.34), 0.08, 0.85);
+    const cWall = '#0284c7', cFill = '#38bdf8', cRiser = '#ef4444';
+    let o = `<g class="onion-layer" opacity="${op}" pointer-events="none">`;
+    refPlan.elements.forEach((e) => {
+      if (e.type === 'wall' && e.status !== 'demoler') {
+        o += `<line x1="${e.x1}" y1="${e.y1}" x2="${e.x2}" y2="${e.y2}" stroke="${cFill}" stroke-opacity=".35" stroke-width="${e.thick || 15}" stroke-linecap="square"/>`;
+        o += `<line x1="${e.x1}" y1="${e.y1}" x2="${e.x2}" y2="${e.y2}" stroke="${cWall}" stroke-width="${px(1.6)}" stroke-dasharray="${px(6)} ${px(4)}"/>`;
+      } else if (e.type === 'furn' && (e.kind === 'escalera' || e.kind === 'pilar' || e.kind === 'bajante')) {
+        o += `<g transform="translate(${e.x} ${e.y}) rotate(${e.angle || 0})">
+          <rect x="${-e.w / 2}" y="${-e.h / 2}" width="${e.w}" height="${e.h}" fill="${cFill}" fill-opacity=".22" stroke="${cWall}" stroke-width="${px(1.8)}" stroke-dasharray="${px(5)} ${px(3)}"/>
+          <line x1="${-e.w / 2}" y1="${-e.h / 2}" x2="${e.w / 2}" y2="${e.h / 2}" stroke="${cWall}" stroke-width="${px(1.1)}"/>
+        </g>`;
+      } else if (e.type === 'sym' && (SYMBOLS[e.kind]?.riser || SYMBOLS[e.kind]?.manhole)) {
+        const rr = px(12);
+        o += `<g transform="translate(${e.x} ${e.y})">
+          <circle r="${rr}" fill="none" stroke="${cRiser}" stroke-width="${px(2)}"/>
+          <line x1="${-rr * 1.4}" y1="0" x2="${rr * 1.4}" y2="0" stroke="${cRiser}" stroke-width="${px(1.3)}"/>
+          <line x1="0" y1="${-rr * 1.4}" x2="0" y2="${rr * 1.4}" stroke="${cRiser}" stroke-width="${px(1.3)}"/>
+          <text y="${-rr - px(4)}" text-anchor="middle" font-size="${px(8.5)}" font-weight="800" fill="${cRiser}">${esc(SYMBOLS[e.kind].g)}</text>
+        </g>`;
+      }
+    });
+    const bb = bbox(refPlan.elements);
+    if (bb) {
+      o += `<text x="${bb.x1}" y="${bb.y1 - px(10)}" font-size="${px(10.5)}" font-weight="700" fill="${cWall}">Calco: ${esc(refPlan.name)}</text>`;
+    }
+    o += `</g>`;
+    return o;
+  }
+
+  function autoDetectRooms() {
+    const rawWalls = els().filter((e) => e.type === 'wall' && e.status !== 'demoler' && wlen(e) >= 8);
+    if (rawWalls.length < 3) {
+      toast('Dibuja al menos 3 muros cerrados para detectar estancias automáticamente', 'warn');
+      return;
+    }
+    // 1. Recopilar puntos de corte (extremos + uniones en T + cruces) con tolerancia de unión <= 8 cm
+    const verts = [];
+    const getVert = (x, y) => {
+      let idx = verts.findIndex((v) => Math.hypot(v.x - x, v.y - y) <= 8);
+      if (idx < 0) { idx = verts.length; verts.push({ x: r1(x), y: r1(y) }); }
+      return idx;
+    };
+    rawWalls.forEach((w) => { getVert(w.x1, w.y1); getVert(w.x2, w.y2); });
+    for (let i = 0; i < rawWalls.length; i++) {
+      for (let j = i + 1; j < rawWalls.length; j++) {
+        const a = rawWalls[i], b = rawWalls[j];
+        const hit = segIntersect(a.x1, a.y1, a.x2, a.y2, b.x1, b.y1, b.x2, b.y2);
+        if (hit) getVert(hit.x, hit.y);
+      }
+    }
+
+    // 2. Dividir cada muro en sub-segmentos limpios entre los vértices que pasan sobre su eje
+    const segMap = new Map();
+    rawWalls.forEach((w) => {
+      const L = wlen(w);
+      const ux = (w.x2 - w.x1) / L, uy = (w.y2 - w.y1) / L;
+      const capTol = Math.max(8.5, (w.thick || 15) / 2 + 2.5);
+      const onWall = [];
+      verts.forEach((v, idx) => {
+        const along = (v.x - w.x1) * ux + (v.y - w.y1) * uy;
+        const perp = Math.abs(-(v.x - w.x1) * uy + (v.y - w.y1) * ux);
+        if (perp <= capTol && along >= -capTol && along <= L + capTol) {
+          onWall.push({ idx, t: clamp(along / L, 0, 1) });
+        }
+      });
+      onWall.sort((a, b) => a.t - b.t);
+      const uniq = [];
+      onWall.forEach((it) => { if (!uniq.length || uniq[uniq.length - 1].idx !== it.idx) uniq.push(it); });
+      for (let k = 0; k < uniq.length - 1; k++) {
+        const u = uniq[k].idx, v = uniq[k + 1].idx;
+        if (u === v) continue;
+        const key = u < v ? `${u}:${v}` : `${v}:${u}`;
+        const prev = segMap.get(key);
+        if (!prev || (w.thick || 15) > prev.thick) segMap.set(key, { u, v, thick: w.thick || 15 });
+      }
+    });
+
+    // 3. Podar ramales abiertos (grado < 2) iterativamente
+    let edges = [...segMap.values()];
+    let changed = true;
+    while (changed) {
+      changed = false;
+      const degMap = new Map();
+      edges.forEach((e) => { degMap.set(e.u, (degMap.get(e.u) || 0) + 1); degMap.set(e.v, (degMap.get(e.v) || 0) + 1); });
+      const next = edges.filter((e) => (degMap.get(e.u) || 0) >= 2 && (degMap.get(e.v) || 0) >= 2);
+      if (next.length !== edges.length) { edges = next; changed = true; }
+    }
+    if (edges.length < 3) {
+      toast('No se encontraron recintos cerrados por muros', 'warn');
+      return;
+    }
+
+    // 4. Semiaristas dirigidas ordenadas por ángulo alrededor de cada vértice para extraer caras interiores mínimas
+    const halfEdges = [];
+    const outByV = new Map();
+    const addHE = (from, to, thick) => {
+      const id = halfEdges.length;
+      const ang = Math.atan2(verts[to].y - verts[from].y, verts[to].x - verts[from].x);
+      halfEdges.push({ id, from, to, thick, ang });
+      if (!outByV.has(from)) outByV.set(from, []);
+      outByV.get(from).push(id);
+      return id;
+    };
+    edges.forEach((e) => {
+      const h1 = addHE(e.u, e.v, e.thick);
+      const h2 = addHE(e.v, e.u, e.thick);
+      halfEdges[h1].twin = h2;
+      halfEdges[h2].twin = h1;
+    });
+    outByV.forEach((list) => list.sort((a, b) => halfEdges[a].ang - halfEdges[b].ang));
+
+    const visited = new Set();
+    const innerFaces = [];
+    for (let i = 0; i < halfEdges.length; i++) {
+      if (visited.has(i)) continue;
+      const cycle = [];
+      let cur = i, guard = 0;
+      while (!visited.has(cur) && guard++ < 500) {
+        visited.add(cur);
+        cycle.push(halfEdges[cur]);
+        const v = halfEdges[cur].to;
+        const outs = outByV.get(v) || [];
+        const twinIdx = outs.indexOf(halfEdges[cur].twin);
+        if (twinIdx < 0) break;
+        cur = outs[(twinIdx - 1 + outs.length) % outs.length];
+      }
+      if (cur !== i || cycle.length < 3) continue;
+      // Área con signo sobre los ejes: > 0 en coordenadas pantalla (Y hacia abajo) = cara interior acotada
+      let signed2 = 0;
+      for (let k = 0; k < cycle.length; k++) {
+        const p1 = verts[cycle[k].from], p2 = verts[cycle[k].to];
+        signed2 += p1.x * p2.y - p2.x * p1.y;
+      }
+      if (signed2 <= 12000) continue; // descartar cara exterior (< 0) y huecos minúsculos (< 0.6 m²)
+
+      // 5. Desplazar cada lado hacia el interior (+normal izquierda = (-uy, ux) para signed2 > 0) la mitad de su grosor
+      const lines = [];
+      cycle.forEach((he) => {
+        const a = verts[he.from], b = verts[he.to];
+        const L = Math.hypot(b.x - a.x, b.y - a.y);
+        if (L < 1) return;
+        const ux = (b.x - a.x) / L, uy = (b.y - a.y) / L;
+        if (lines.length) {
+          const prev = lines[lines.length - 1];
+          if (Math.abs(prev.ux * uy - prev.uy * ux) < 0.04 && (prev.ux * ux + prev.uy * uy) > 0.95) return;
+        }
+        const nx = -uy, ny = ux, ht = (he.thick || 15) / 2;
+        lines.push({ px: a.x + nx * ht, py: a.y + ny * ht, ex: b.x + nx * ht, ey: b.y + ny * ht, ux, uy });
+      });
+      if (lines.length >= 2) {
+        const f0 = lines[0], fL = lines[lines.length - 1];
+        if (Math.abs(f0.ux * fL.uy - f0.uy * fL.ux) < 0.04 && (f0.ux * fL.ux + f0.uy * fL.uy) > 0.95) lines.pop();
+      }
+      if (lines.length < 3) continue;
+      const pts = [];
+      for (let k = 0; k < lines.length; k++) {
+        const la = lines[(k - 1 + lines.length) % lines.length], lb = lines[k];
+        const det = la.ux * lb.uy - la.uy * lb.ux;
+        if (Math.abs(det) < 0.08) {
+          pts.push([r1(lb.px), r1(lb.py)]);
+        } else {
+          const dx = lb.px - la.px, dy = lb.py - la.py;
+          const t = clamp((dx * lb.uy - dy * lb.ux) / det, -5000, 5000);
+          pts.push([r1(la.px + la.ux * t), r1(la.py + la.uy * t)]);
+        }
+      }
+      const areaCm2 = polyArea(pts);
+      if (areaCm2 >= 6000 && areaCm2 <= 5000000) innerFaces.push(pts);
+    }
+
+    if (!innerFaces.length) {
+      toast('No se encontraron recintos cerrados mayores de 0,6 m²', 'warn');
+      return;
+    }
+
+    pushUndo();
+    const existingRooms = els().filter((e) => e.type === 'room' && Array.isArray(e.points) && e.points.length >= 3);
+    const usedRoomIds = new Set();
+    let updatedN = 0, createdN = 0;
+
+    innerFaces.forEach((pts) => {
+      const fc = centroid(pts);
+      let match = existingRooms.find((r) => !usedRoomIds.has(r.id) && pointInPoly(rCentroidX(r), rCentroidY(r), pts));
+      if (!match) match = existingRooms.find((r) => !usedRoomIds.has(r.id) && pointInPoly(fc.x, fc.y, r.points));
+      if (match) {
+        usedRoomIds.add(match.id);
+        match.points = pts;
+        updatedN++;
+      } else {
+        els().push({
+          id: uid(),
+          type: 'room',
+          name: nextRoomName(),
+          points: pts,
+          color: nextRoomColor(),
+          floor: '',
+          ceiling: 250,
+          note: '',
+        });
+        createdN++;
+      }
+    });
+
+    function rCentroidX(r) { return centroid(r.points).x; }
+    function rCentroidY(r) { return centroid(r.points).y; }
+
+    commit();
+    toast(`Estancias listas: ${createdN} nueva(s) y ${updatedN} ajustada(s) a las caras interiores reales`, 'success');
   }
 
   /* ---------- Editor: estructura ---------- */
@@ -848,7 +1165,8 @@ const Plan = (() => {
         </div>
         <div class="pt-group pt-3d-grp">
           <button class="tgl pt-accent-tgl" id="pEdit3dBtn" data-pa="edit3d" title="Alternar entre plano 2D cenital y editor 3D interactivo">${icon('walk', 15)}<span>Editar 3D</span></button>
-          <button class="btn sm" data-pa="render3d" title="Render 3D: visualizar, pasear, ver animaciones y generar informes">${icon('box', 15)}<span>Render 3D</span></button>
+          <button class="btn sm" data-pa="walk3d" title="Pasear en primera persona a 1,70 m de altura">${icon('walk', 15)}<span>Pasear 1,70m</span></button>
+          <button class="btn sm" data-pa="render3d" title="Render 3D: edificio completo, maqueta, animaciones e IA">${icon('box', 15)}<span>Render 3D</span></button>
           <details class="dropdown">
             <summary class="tgl" id="pSimBtn" title="Animar puertas, ventanas, persianas, cocina y luces en 2D y 3D">${icon('bolt', 15)}<span>Simular</span></summary>
             <div class="dd-menu" id="pSimMenu">
@@ -866,6 +1184,10 @@ const Plan = (() => {
             <summary class="tgl">${icon('eye', 15)}<span>Capas</span></summary>
             <div class="dd-menu" id="pLayers"></div>
           </details>
+          <details class="dropdown" id="pOnionDrop">
+            <summary class="tgl" id="pOnionBtn" title="Papel cebolla: ver planta inferior/superior semitransparente para alinear muros y bajantes">${icon('onion', 15)}<span>Cebolla</span></summary>
+            <div class="dd-menu dd-opts" id="pOnionMenu"></div>
+          </details>
           <button class="tgl" data-pt="snap" title="Imán: ajustar a rejilla y esquinas">${icon('magnet', 15)}<span>Imán</span></button>
           <button class="tgl" data-pt="ortho" title="Modo ortogonal">${icon('ortho', 15)}<span>Orto</span></button>
           <button class="tgl" data-pt="autoDims" title="Mostrar medidas de muros">${icon('dim', 15)}<span>Cotas</span></button>
@@ -880,9 +1202,10 @@ const Plan = (() => {
           <details class="dropdown right">
             <summary class="tgl" title="Más opciones del plano (calcar, comparar, rejilla, estilo)">${icon('settings', 15)}<span>Opciones</span></summary>
             <div class="dd-menu dd-opts">
+              <button data-pa="autoRooms">${icon('wand', 15)} Detectar estancias automáticamente</button>
               <button data-pa="squareWalls">${icon('ortho', 15)} Enderezar y escuadrar muros a 90°</button>
               <button data-pa="ghHistory">${icon('clock', 15)} Recuperar versión anterior (GitHub)…</button>
-              <button data-pa="copyRefsModal">${icon('layers', 15)} Copiar pilares y bajantes de otra planta…</button>
+              <button data-pa="copyRefsModal">${icon('layers', 15)} Clonar estructura y bajantes de otra planta…</button>
               <button data-pa="bgModal" id="pBgBtn">${icon('image', 15)} Calcar imagen de fondo…</button>
               <button data-pa="compareModal" id="pCmpBtn">${icon('compare', 15)} Comparar Antes / Después…</button>
               <button data-pa="dupPlan">${icon('copy', 15)} Duplicar este plano…</button>
@@ -896,7 +1219,8 @@ const Plan = (() => {
           <details class="dropdown right">
             <summary class="btn sm primary">${icon('download', 15)}<span>Exportar</span></summary>
             <div class="dd-menu">
-              <button data-pa="exportPdf">${icon('receipt', 15)} Memoria Técnica (PDF)…</button>
+              <button data-pa="exportTradePdf">${icon('hammer', 15)} Pack PDF por gremios (obra)…</button>
+              <button data-pa="exportPdf">${icon('receipt', 15)} Memoria Técnica completa (PDF)…</button>
               <button data-pa="exportPng">${icon('image', 15)} Imagen PNG (alta resolución)</button>
               <button data-pa="exportSvg">${icon('file', 15)} Vectorial SVG</button>
             </div>
@@ -966,6 +1290,24 @@ const Plan = (() => {
     const vp = $('#pViewPreset'); if (vp) vp.value = pui.viewPreset || 'todo';
     const bgB = $('#pBgBtn'); if (bgB) bgB.classList.toggle('on', !!cur.bgImage);
     const cmpB = $('#pCmpBtn'); if (cmpB) cmpB.classList.toggle('on', !!compareId);
+    const onB = $('#pOnionBtn'); if (onB) onB.classList.toggle('on', !!pui.onionOn);
+    const onM = $('#pOnionMenu');
+    if (onM) {
+      const others = S().plans.filter((p) => p.id !== cur.id);
+      const activeRef = getOnionPlan(cur);
+      onM.innerHTML = others.length ? `
+        <label class="chk"><input type="checkbox" id="pOnionChk" ${pui.onionOn ? 'checked' : ''}> <b>Ver papel cebolla</b></label>
+        <label class="dd-row"><span>Planta</span><select id="pOnionSel">
+          <option value="auto" ${(!pui.onionPlanId || pui.onionPlanId === 'auto') ? 'selected' : ''}>Auto (${esc(others[Math.max(0, S().plans.findIndex((p) => p.id === cur.id) - 1)]?.name || others[0].name)})</option>
+          ${others.map((p) => `<option value="${p.id}" ${pui.onionPlanId === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}
+        </select></label>
+        <label class="dd-row"><span>Opacidad</span><input type="range" id="pOnionOp" min="0.1" max="0.75" step="0.05" value="${pui.onionOpacity ?? 0.34}" style="width:95px"></label>
+        <label class="chk"><input type="checkbox" id="pOnionSnapChk" ${pui.onionSnap !== false ? 'checked' : ''}> Imantar a muros/bajantes</label>
+        ${activeRef ? `<div class="muted small" style="padding:2px 8px">Mostrando: <b>${esc(activeRef.name)}</b></div>` : ''}
+        <div class="dd-sep"></div>
+        <button data-pa="copyRefsModal">${icon('copy', 14)} Clonar estructura / bajantes aquí…</button>
+      ` : '<div class="muted small" style="padding:8px">Crea otra planta para usar el papel cebolla.</div>';
+    }
     const dpb = $('#pDeskPanelBtn'); if (dpb) dpb.classList.toggle('on', !pui.panelHidden);
     const mb = $('#pMultiBtn'); if (mb) mb.classList.toggle('on', !!multiMode);
     const simB = $('#pSimBtn'); if (simB) simB.classList.toggle('on', !!(sim2d.doors > 0 || sim2d.windows > 0 || sim2d.shutters > 0 || sim2d.kitchen > 0 || sim2d.lights));
@@ -982,6 +1324,17 @@ const Plan = (() => {
   function updateSelBar() {
     const bar = $('#pSelBar');
     if (!bar) return;
+    if (linkSwitchId) {
+      const sw = byId(linkSwitchId);
+      if (!sw) { linkSwitchId = null; }
+      else {
+        const cnt = (sw.switchTargets || []).length;
+        bar.innerHTML = `<span class="small" style="font-weight:700;padding:0 8px">${icon('bolt', 14)} Toca luces o espejos LED para vincular (${cnt})</span>
+          <button class="btn sm primary" data-pa="stopLinkSwitch">${icon('check', 15)} Listo</button>`;
+        bar.classList.add('show');
+        return;
+      }
+    }
     const el = sel && byId(sel);
     if (draft && (draft.type === 'wall' || draft.type === 'poly' || draft.type === 'duct')) {
       bar.innerHTML = (draft.type === 'wall' ? `<button class="btn sm" data-pa="wallLenPrompt">${icon('ruler', 15)} Medida (cm)</button>` : '')
@@ -1220,19 +1573,22 @@ const Plan = (() => {
     const isPurePan = !!(drag && drag.mode === 'pan');
     if (!isPurePan) {
       const bgi = plan().bgImage;
-      const staticKey = `${plan().id}:${sBucket}:${S().settings.planTheme}:${pui.autoDims}:${compareId || ''}:${compareOpacity}:${JSON.stringify(pui.layers)}:${JSON.stringify(sim2d)}:${bgi ? `${bgi.x},${bgi.y},${bgi.w},${bgi.h},${bgi.opacity}` : ''}:${JSON.stringify(els())}`;
+      const onionP = getOnionPlan();
+      const onionKey = onionP ? `${onionP.id}:${pui.onionOpacity}:${onionP.elements.length}` : '';
+      const staticKey = `${plan().id}:${sBucket}:${S().settings.planTheme}:${pui.autoDims}:${compareId || ''}:${compareOpacity}:${onionKey}:${linkSwitchId || ''}:${JSON.stringify(pui.layers)}:${JSON.stringify(sim2d)}:${bgi ? `${bgi.x},${bgi.y},${bgi.w},${bgi.h},${bgi.opacity}` : ''}:${JSON.stringify(els())}`;
       if (staticKey !== lastStaticKey) {
         lastStaticKey = staticKey;
         let bg = '';
         if (bgi && bgi.src) {
           bg = `<image href="${bgi.src}" x="${bgi.x || 0}" y="${bgi.y || 0}" width="${bgi.w || 1000}" height="${bgi.h || 800}" opacity="${bgi.opacity ?? 0.45}" preserveAspectRatio="none" pointer-events="none"/>`;
         }
+        let onionSvg = onionP ? renderOnionFloor(onionP, s) : '';
         let cmp = '';
         if (compareId && compareId !== plan().id) {
           const cp = S().plans.find((x) => x.id === compareId);
           if (cp) cmp = `<g opacity="${compareOpacity}" pointer-events="none">${renderElements(cp.elements, s, th, pui.layers, false).replace(/ data-id="[^"]*"/g, '').replace(/ data-wall-dim="[^"]*"/g, '')}</g>`;
         }
-        staticG.innerHTML = bg + cmp + renderElements(els(), s, th, pui.layers, pui.autoDims);
+        staticG.innerHTML = bg + onionSvg + cmp + renderElements(els(), s, th, pui.layers, pui.autoDims);
       }
     }
 
@@ -1465,6 +1821,22 @@ const Plan = (() => {
     });
     if (draft && draft.type === 'poly') draft.pts.forEach((q) => consider(q.x, q.y));
     if (best) return best;
+    // Imán magnético a la planta de referencia (Papel cebolla): alinea muros de carga, escaleras y bajantes entre pisos
+    const onionP = pui.onionOn && pui.onionSnap ? getOnionPlan() : null;
+    if (onionP && Array.isArray(onionP.elements)) {
+      onionP.elements.forEach((e) => {
+        if (e.type === 'wall' && e.status !== 'demoler') { consider(e.x1, e.y1); consider(e.x2, e.y2); }
+        else if (e.type === 'furn' && (e.kind === 'pilar' || e.kind === 'bajante' || e.kind === 'escalera')) {
+          consider(e.x, e.y);
+          if (e.kind === 'escalera' || e.kind === 'pilar') {
+            const hw = (e.w || 40) / 2, hh = (e.h || 40) / 2;
+            consider(e.x - hw, e.y - hh); consider(e.x + hw, e.y - hh);
+            consider(e.x + hw, e.y + hh); consider(e.x - hw, e.y + hh);
+          }
+        } else if (e.type === 'sym' && (SYMBOLS[e.kind]?.riser || SYMBOLS[e.kind]?.manhole)) consider(e.x, e.y);
+      });
+      if (best) return best;
+    }
     const g = pui.grid;
     els().forEach((w) => {
       if ((w.type !== 'wall' && w.type !== 'duct') || w.id === opt.exclude) return;
@@ -2190,8 +2562,21 @@ const Plan = (() => {
       case 'pin': {
         const q = snap(p);
         pushUndo();
-        const pn = { id: uid(), type: 'pin', x: q.x, y: q.y, taskId: '', label: 'Incidencia', color: '#ef4444', note: '' };
+        const linkedDiary = pendingDiaryPinId ? (S().diary || []).find((x) => x.id === pendingDiaryPinId) : null;
+        const pn = {
+          id: uid(), type: 'pin', x: q.x, y: q.y,
+          taskId: '',
+          diaryId: linkedDiary ? linkedDiary.id : '',
+          photo: linkedDiary ? (linkedDiary.photo || '') : '',
+          camAngle: 0,
+          showCone: !!linkedDiary,
+          label: linkedDiary ? (linkedDiary.title || 'Foto rozas') : 'Incidencia',
+          color: linkedDiary ? '#0284c7' : '#ef4444',
+          note: linkedDiary ? (linkedDiary.notes || '') : '',
+        };
+        pendingDiaryPinId = null;
         els().push(pn); sel = pn.id; setTool('select', true); commit();
+        if (linkedDiary) toast(`Chincheta de foto «${esc(linkedDiary.title)}» colocada en el plano`, 'success');
         if (window.innerWidth <= 900) setMobilePanel(true);
         break;
       }
@@ -2242,6 +2627,25 @@ const Plan = (() => {
       return;
     }
     const t = e.target.closest('[data-id]');
+    if (t && linkSwitchId) {
+      const sw = byId(linkSwitchId);
+      const tg = byId(t.dataset.id);
+      if (sw && tg && ((tg.type === 'sym' && ['luz', 'foco', 'tiraLed', 'aplique'].includes(tg.kind)) || (tg.type === 'furn' && tg.kind === 'espejoLed'))) {
+        pushUndo();
+        if (!Array.isArray(sw.switchTargets)) sw.switchTargets = [];
+        const ix = sw.switchTargets.indexOf(tg.id);
+        if (ix >= 0) {
+          sw.switchTargets.splice(ix, 1);
+          toast('Luz desvinculada del interruptor', 'info');
+        } else {
+          sw.switchTargets.push(tg.id);
+          toast(`Vinculada a ${SYMBOLS[sw.kind]?.label || 'interruptor'} (${sw.switchTargets.length})`, 'success');
+        }
+        commit();
+        updateSelBar();
+        return;
+      }
+    }
     if (t) {
       const id = t.dataset.id, el = byId(id);
       if (!el) return;
@@ -2827,7 +3231,18 @@ const Plan = (() => {
       case 'angle': if (Number.isFinite(n)) el.angle = ((n % 360) + 360) % 360; return;
       case 'thick': case 'height': case 'sill': case 'w': case 'h': case 'h3d': case 'z0': case 'plinth': case 'watts': case 'size': case 'ceiling':
         if (Number.isFinite(n) && n >= 0) el[k] = k === 'w' && el.type === 'furn' ? clamp(n, 10, 600) : n; return;
-      case 'x': case 'y': case 'offset': if (Number.isFinite(n)) el[k] = n; return;
+      case 'x': case 'y': case 'offset': case 'camAngle': if (Number.isFinite(n)) el[k] = n; return;
+      case 'showCone': el.showCone = v === true || v === 'true'; return;
+      case 'diaryId': {
+        el.diaryId = v;
+        const dIt = v ? (S().diary || []).find((x) => x.id === v) : null;
+        if (dIt) {
+          if (dIt.photo) el.photo = dIt.photo;
+          if (!el.label || el.label === 'Incidencia') el.label = dIt.title || 'Foto rozas';
+          el.showCone = true;
+        }
+        return;
+      }
       case 'kind':
         el.kind = v;
         if (el.type === 'sym' && SYMBOLS[v]) el.height = SYMBOLS[v].h;
@@ -2874,6 +3289,7 @@ const Plan = (() => {
     else if (tool === 'wall' || tool === 'wallrect') h += wallToolOpts() + summary();
     else h += summary();
     panel.innerHTML = h;
+    if (typeof PhotoStore !== 'undefined') PhotoStore.hydrate(panel);
     syncTop();
   }
   function renderPanelKeepFocus() {
@@ -3057,7 +3473,7 @@ const Plan = (() => {
         ${actions(`<button class="btn sm" data-a="split">${icon('split', 14)} Dividir</button>`, B.dup, B.del)}`;
       }
       case 'room': {
-        const a = polyArea(el.points) / 10000, pm = polyPerim(el.points) / 100, c = el.ceiling || 250;
+        const rm = roomNetMetrics(el, els()), a = rm.area, pm = rm.perim, c = rm.ceiling;
         const linked = S().tasks.filter((t) => t.zone && el.name && t.zone.toLowerCase() === el.name.toLowerCase());
         return head('roomrect', esc(el.name || 'Habitación'), fmtNum(a) + ' m²') + `<div class="psec">
           ${F.text('Nombre', 'name', el.name, 'Ej. Cocina')}
@@ -3066,9 +3482,11 @@ const Plan = (() => {
           ${F.text('Suelo / pavimento', 'floor', el.floor, 'Ej. Porcelánico 60x60')}
           ${F.text('Paredes / acabado', 'wallsFinish', el.wallsFinish, 'Ej. Pintura plástica blanca')}
           <div class="pinfos">
-            ${F.info('Superficie útil', fmtNum(a) + ' m²')}${F.info('Perímetro (rodapié)', fmtNum(pm) + ' m')}
-            ${F.info('Superficie de paredes', fmtNum(pm * (c / 100)) + ' m²')}${F.info('Volumen', fmtNum(a * (c / 100)) + ' m³')}
+            ${F.info('Superficie útil', fmtNum(a) + ' m²')}
             ${F.info('Suelo + 10% merma', fmtNum(a * 1.1) + ' m²')}
+            ${F.info('Rodapié neto (sin puertas)', `${fmtNum(rm.skirtingNet)} m (+10%: ${fmtNum(rm.skirtingNet * 1.1)} m)`)}
+            ${F.info('Paredes netas (sin huecos)', fmtNum(rm.wallsNet) + ' m²')}
+            ${F.info('Huecos descontados', `${rm.doorsCount} pta · ${rm.windowsCount} vent (${fmtNum(rm.openingsArea)} m²)`)}
           </div>
           ${F.area('Notas', 'note', el.note, 'Ideas, medidas especiales…')}
         </div>
@@ -3141,9 +3559,12 @@ const Plan = (() => {
         const cirOpts = { '': 'Automático según tipo' };
         (S().electrical?.circuits || []).forEach((c) => { cirOpts[c.id] = `${c.code} · ${c.name} (${c.amps}A)`; });
         const defW = Obra.DEFAULT_WATTS[el.kind] || 0;
-        const live = Obra.isCircuitLive(Obra.inferCircuitId(el));
+        const live = Obra.isElementLive(el, els());
         const symRt = el.route || ((el.height ?? d.h ?? 110) >= 195 ? 'techo' : (el.height ?? d.h ?? 110) <= 35 ? 'suelo' : 'pared');
         const routeOpts = {}; Object.entries(DUCT_ROUTES).forEach(([k, r]) => { routeOpts[k] = r.label; });
+        const isSw = ['interruptor', 'conmutador', 'sensorPres'].includes(el.kind);
+        const swTargets = isSw && Array.isArray(el.switchTargets) ? el.switchTargets.map(byId).filter(Boolean) : [];
+        const swDoorWarn = isSw ? findDoorBlockedSwitches(els()).find((x) => x.switchId === el.id) : null;
         return head(d.group === 'fonta' ? 'drop' : 'bolt', d.label, SYM_GROUPS[d.group].label) + `<div class="psec">
           ${F.sel('Tipo', 'kind', el.kind, opts, true)}
           <div class="pgrid">
@@ -3153,7 +3574,16 @@ const Plan = (() => {
             ${F.sel('Circuito (Cuadro CGE)', 'circuitId', el.circuitId || '', cirOpts, true)}
             ${F.num('Ángulo', 'angle', el.angle || 0, '°', 90)}
           </div>
-          <div class="pinfos">${F.info('Estado en Cuadro Eléctrico', live ? '<span class="ok-txt">● Con tensión (ON)</span>' : '<span class="danger-txt">● Apagado (OFF)</span>')}</div>
+          ${swDoorWarn ? `<div class="callout" style="margin:6px 0;padding:8px 10px">${icon('alert', 15)}<div class="small"><b>Atención:</b> queda detrás del barrido de una puerta al abrir. Conviene pasarlo al lado del picaporte.</div></div>` : ''}
+          ${isSw ? `<div class="psec" style="padding:8px 0 2px;border-top:1px solid var(--border)">
+            <h5 style="margin:0 0 6px">${icon('link', 14)} Encendido de luces (${swTargets.length})</h5>
+            <div class="pactions">
+              <button class="btn sm ${linkSwitchId === el.id ? 'primary' : ''}" data-a="startLinkSwitch">${icon('link', 14)} ${linkSwitchId === el.id ? 'Terminar vínculo' : 'Vincular luces en plano…'}</button>
+              <button class="btn sm" data-a="toggleSwitchOn">${icon('bolt', 14)} Llave: ${el.switchOn === false ? 'OFF' : 'ON'}</button>
+            </div>
+            ${swTargets.length ? `<div class="pinfos" style="margin-top:6px">${swTargets.map((tg) => `<div class="pinfo"><span>${esc(tg.name || SYMBOLS[tg.kind]?.label || 'Luz')}</span><button class="link-btn" data-a="unlinkLight" data-tid="${tg.id}">Quitar</button></div>`).join('')}</div>` : '<p class="phint">Pulsa «Vincular luces» y toca cada punto de luz o espejo LED que encienda esta llave.</p>'}
+          </div>` : ''}
+          <div class="pinfos">${F.info('Estado eléctrico actual', live ? '<span class="ok-txt">● Con tensión (ON)</span>' : '<span class="danger-txt">● Apagado (OFF)</span>')}</div>
           <button class="btn sm" data-a="openCge">${icon('bolt', 14)} Abrir Cuadro Eléctrico</button>
           ${F.area('Notas', 'note', el.note, 'Circuito, potencia, mecanismo…')}</div>
           ${actions(B.rot, B.dup, B.del)}`;
@@ -3194,12 +3624,29 @@ const Plan = (() => {
       case 'pin': {
         const taskOpts = { '': '— Sin vincular a tarea —' };
         S().tasks.forEach((t) => { taskOpts[t.id] = `${t.title} (${Tasks.statusOf(t.status).label})`; });
+        const diaryOpts = { '': '— Sin vincular a foto del Diario —' };
+        (S().diary || []).forEach((d) => { diaryOpts[d.id] = `${d.date || ''} · ${d.title || 'Foto de obra'}`; });
         const linked = el.taskId && S().tasks.find((t) => t.id === el.taskId);
-        return head('pin', 'Pin de tarea / incidencia', linked ? Tasks.statusOf(linked.status).label : 'Libre') + `<div class="psec">
-          ${F.text('Etiqueta en el plano', 'label', el.label, 'Ej. Humedad, mover radiador…')}
+        const linkedDiary = el.diaryId && (S().diary || []).find((d) => d.id === el.diaryId);
+        const photoRef = el.photo || (linkedDiary ? linkedDiary.photo : '');
+        return head(photoRef ? 'camera' : 'pin', photoRef ? 'Chincheta de foto / rozas' : 'Pin de tarea / incidencia', linked ? Tasks.statusOf(linked.status).label : (photoRef ? 'Con foto de obra' : 'Libre')) + `<div class="psec">
+          ${F.text('Etiqueta en el plano', 'label', el.label, 'Ej. Rozas pared baño, tubo desagüe…')}
+          <div class="pf full"><span>Foto de rozas / pared antes de tapar</span>
+            <input type="file" id="pinPhotoInp" accept="image/*" hidden>
+            <div class="pactions" style="margin-top:4px">
+              <button type="button" class="btn sm primary" data-a="pickPinPhoto">${icon('camera', 14)} ${photoRef ? 'Cambiar foto' : 'Hacer / subir foto'}</button>
+              ${photoRef ? `<button type="button" class="btn sm" data-a="viewPinPhoto">${icon('eye', 14)} Ver grande</button><button type="button" class="btn sm danger" data-a="clearPinPhoto">${icon('trash', 13)}</button>` : ''}
+            </div>
+            ${photoRef ? `<img data-photo-ref="${esc(photoRef)}" src="${photoRef.startsWith('data:') ? photoRef : ''}" data-a="viewPinPhoto" style="margin-top:8px;width:100%;max-height:150px;object-fit:cover;border-radius:8px;cursor:pointer;display:block">` : ''}
+          </div>
+          ${photoRef ? `<div class="pgrid">
+            ${F.num('Dirección cámara', 'camAngle', el.camAngle || 0, '°', 15)}
+            <label class="pf"><span>Cono visual</span><select data-p="showCone"><option value="true" ${el.showCone !== false ? 'selected' : ''}>Mostrar</option><option value="false" ${el.showCone === false ? 'selected' : ''}>Ocultar</option></select></label>
+          </div>` : ''}
+          ${F.sel('Entrada del Diario vinculada', 'diaryId', el.diaryId || '', diaryOpts, true)}
           ${F.sel('Tarea vinculada', 'taskId', el.taskId || '', taskOpts, true)}
-          ${linked ? `<button class="btn sm primary" data-a="openTask" data-t="${linked.id}">${icon('tasks', 14)} Abrir tarea vinculada</button>` : `<label class="pf"><span>Color del pin</span><input type="color" data-p="color" value="${el.color || '#ef4444'}"></label>`}
-          ${F.area('Notas', 'note', el.note, 'Detalles de este punto…')}</div>
+          ${linked ? `<button class="btn sm" data-a="openTask" data-t="${linked.id}">${icon('tasks', 14)} Abrir tarea vinculada</button>` : (!photoRef ? `<label class="pf"><span>Color del pin</span><input type="color" data-p="color" value="${el.color || '#ef4444'}"></label>` : '')}
+          ${F.area('Notas', 'note', el.note, 'Altura exacta de rozas, medidas de tubos…')}</div>
           ${actions(B.dup, B.del)}`;
       }
     }
@@ -3224,7 +3671,8 @@ const Plan = (() => {
         ${(() => { const n = els().filter((x) => x.locked).length; return n ? `<div class="pinfos" style="margin-top:4px"><div class="pinfo"><span>${icon('lock', 13)} Elementos bloqueados</span><button class="link-btn" data-a="unlockAll">Desbloquear todos (${n})</button></div></div>` : ''; })()}
       </div>
       <div class="psec"><h4>${icon('roomrect', 16)} Estancias</h4>
-        ${st.rooms.length ? `<div class="rooms">${st.rooms.map((r) => `<button class="room-row" data-a="selectEl" data-id="${r.id}"><i style="--c:${r.color}"></i><span>${esc(r.name || 'Sin nombre')}</span><b>${fmtNum(r.area)} m²</b><small>${fmtNum(r.perim)} m</small></button>`).join('')}</div>` : '<p class="phint">Dibuja estancias con las herramientas de muro o habitación.</p>'}
+        <button class="btn sm" data-a="autoRooms" style="width:100%;margin-bottom:8px">${icon('wand', 14)} Detectar estancias desde muros</button>
+        ${st.rooms.length ? `<div class="rooms">${st.rooms.map((r) => `<button class="room-row" data-a="selectEl" data-id="${r.id}"><i style="--c:${r.color}"></i><span>${esc(r.name || 'Sin nombre')}</span><b>${fmtNum(r.area)} m²</b><small>${fmtNum(r.skirtingNet)} m rod.</small></button>`).join('')}</div>` : '<p class="phint">Pulsa «Detectar estancias desde muros» tras cerrar las paredes.</p>'}
       </div>
       <div class="psec"><h4>${icon('wall', 16)} Muros</h4>
         ${Object.keys(st.walls).length ? Object.entries(st.walls).map(([k, v]) => F.info(WALL_STATUS[k] || k, `${fmtNum(v.len)} m · ${fmtNum(v.area)} m²`)).join('') : '<p class="phint">Sin muros todavía.</p>'}
@@ -3300,7 +3748,15 @@ const Plan = (() => {
     svg.addEventListener('dblclick', (e) => {
       if (draft && draft.type === 'wall') { draft = null; requestRender(); }
       else if (draft && draft.type === 'poly') closePoly();
-      else if (tool === 'select') { const t = e.target.closest('[data-id]'); if (t) setTimeout(() => { const i = panel.querySelector('[data-p="name"], [data-p="text"], [data-p="lengthInt"], [data-p="length"]'); if (i) { i.focus(); i.select && i.select(); } }, 20); }
+      else if (tool === 'select') {
+        const t = e.target.closest('[data-id]');
+        if (t) {
+          const hitEl = byId(t.dataset.id);
+          if (hitEl && hitEl.type === 'pin' && (hitEl.photo || hitEl.diaryId)) { openPinPhotoModal(hitEl); return; }
+          if (hitEl && hitEl.type === 'sym' && ['interruptor', 'conmutador', 'sensorPres'].includes(hitEl.kind)) { toggleSwitchLive(hitEl, els()); return; }
+          setTimeout(() => { const i = panel.querySelector('[data-p="name"], [data-p="text"], [data-p="lengthInt"], [data-p="length"]'); if (i) { i.focus(); i.select && i.select(); } }, 20);
+        }
+      }
     });
     svg.addEventListener('wheel', (e) => {
       e.preventDefault();
@@ -3325,16 +3781,20 @@ const Plan = (() => {
         case 'fit': fit(); break;
         case 'exportPng': exportPlan('png'); break;
         case 'exportSvg': exportPlan('svg'); break;
-        case 'exportPdf': openReportModal(); break;
+        case 'exportTradePdf': openReportModal('trades'); break;
+        case 'exportPdf': openReportModal('full'); break;
         case 'addPlan': openPlanModal(false); break;
         case 'dupPlan': openPlanModal(true); break;
         case 'bgModal': openBgModal(); break;
         case 'copyRefsModal': openCopyRefsModal(); break;
+        case 'autoRooms': autoDetectRooms(); break;
         case 'squareWalls': squarePlanWalls(); break;
         case 'ghHistory': GitHubSync.openHistoryModal(); break;
         case 'compareModal': openCompareModal(); break;
         case 'edit3d': toggleInline3D(); break;
+        case 'walk3d': openRender3DModal(false, { startWalk: true }); break;
         case 'render3d': openRender3DModal(false); break;
+        case 'stopLinkSwitch': linkSwitchId = null; updateSelBar(); renderPanel(); requestRender(); break;
         case 'delPlan': {
           if (!confirm(`¿Eliminar el plano «${plan().name}» y todo su contenido?`)) break;
           Store._explicitPlanWipe = true;
@@ -3411,6 +3871,12 @@ const Plan = (() => {
       else if (t.id === 'pGrid') { pui.grid = +t.value; savePui(); }
       else if (t.id === 'pTheme') { S().settings.planTheme = t.value; Store.save(); renderPanel(); requestRender(); }
       else if (t.dataset.layer) { pui.layers[t.dataset.layer] = t.checked; pui.viewPreset = 'custom'; savePui(); syncTop(); requestRender(); }
+      else if (t.id === 'pOnionChk') { pui.onionOn = t.checked; savePui(); syncTop(); requestRender(); }
+      else if (t.id === 'pOnionSel') { pui.onionPlanId = t.value; pui.onionOn = true; savePui(); syncTop(); requestRender(); }
+      else if (t.id === 'pOnionSnapChk') { pui.onionSnap = t.checked; savePui(); }
+    });
+    root.addEventListener('input', (e) => {
+      if (e.target.id === 'pOnionOp') { pui.onionOpacity = num(e.target.value, 0.34); savePui(); requestRender(); }
     });
     // Controles del editor 3D integrado con Raycasting GPU exacto (Plan3D.pick + Plan3D.screenToFloor)
     const c3d = $('#plan3dCanvas', root), dpad3d = $('#p3dDpad', root);
@@ -3460,6 +3926,16 @@ const Plan = (() => {
         dragEl3 = null;
         if (!mv3 && inline3d.active) {
           const hit = window.Plan3D ? Plan3D.pick(c3d, e.clientX, e.clientY) : null;
+          const hitEl = hit ? byId(hit.id) : null;
+          if (hitEl && hitEl.type === 'pin' && (hitEl.photo || hitEl.diaryId)) {
+            openPinPhotoModal(hitEl);
+            return;
+          }
+          if (hitEl && hitEl.type === 'sym' && ['interruptor', 'conmutador', 'sensorPres'].includes(hitEl.kind) && (inline3d.camMode === 'fp' || inline3d.nightMode)) {
+            toggleSwitchLive(hitEl, els());
+            drawInline3D();
+            return;
+          }
           sel = hit ? hit.id : null;
           multiSel.clear();
           renderPanel(); updateSelBar(); drawInline3D();
@@ -3619,7 +4095,68 @@ const Plan = (() => {
         case 'split': if (el) splitWall(el); break;
         case 'flipWallSide': if (el && el.type === 'wall') { pushUndo(); const wm = wallMetrics(el, els()); el.intSide = -(wm.intSide || 1); el.intSideManual = true; commit(); } break;
         case 'goQuickTool': setTool('quick'); break;
+        case 'autoRooms': autoDetectRooms(); break;
         case 'squareWalls': squarePlanWalls(); break;
+        case 'startLinkSwitch':
+          if (el && el.type === 'sym') {
+            linkSwitchId = linkSwitchId === el.id ? null : el.id;
+            updateSelBar(); renderPanel(); requestRender();
+            if (linkSwitchId) toast('Ahora toca cada punto de luz o espejo LED en el plano para vincularlo a esta llave', 'info');
+          }
+          break;
+        case 'toggleSwitchOn':
+          if (el && el.type === 'sym') toggleSwitchLive(el, els());
+          break;
+        case 'unlinkLight':
+          if (el && Array.isArray(el.switchTargets)) {
+            pushUndo();
+            el.switchTargets = el.switchTargets.filter((id) => id !== b.dataset.tid);
+            commit();
+          }
+          break;
+        case 'viewPinPhoto':
+          if (el && el.type === 'pin') openPinPhotoModal(el);
+          break;
+        case 'pickPinPhoto': {
+          if (!el || el.type !== 'pin') break;
+          const inp = $('#pinPhotoInp', panel);
+          if (!inp) break;
+          inp.onchange = async () => {
+            const f = inp.files[0]; if (!f) return;
+            try {
+              const dataUrl = await Obra.compressImage(f, 1280, 0.74);
+              const ref = await PhotoStore.savePhoto(dataUrl, 'p_' + el.id);
+              pushUndo();
+              el.photo = ref;
+              el.showCone = el.showCone !== false;
+              if (!el.label || el.label === 'Incidencia') el.label = 'Rozas ' + plan().name;
+              if (!el.diaryId) {
+                const dEntry = {
+                  id: uid(),
+                  date: localISO(),
+                  phase: 'Durante / Rozas',
+                  zone: plan().name,
+                  title: el.label,
+                  notes: el.note || `Chincheta anclada en plano «${plan().name}» (X ${fmtLen(el.x)}, Y ${fmtLen(el.y)})`,
+                  photo: ref,
+                  created: Date.now(),
+                };
+                S().diary.unshift(dEntry);
+                el.diaryId = dEntry.id;
+              } else {
+                const dEx = S().diary.find((x) => x.id === el.diaryId);
+                if (dEx) dEx.photo = ref;
+              }
+              commit();
+              toast('Foto de rozas guardada en data/fotos/ y vinculada al Diario', 'success');
+            } catch (err) { toast('Error al procesar la foto', 'error'); }
+          };
+          inp.click();
+          break;
+        }
+        case 'clearPinPhoto':
+          if (el && el.type === 'pin') { pushUndo(); el.photo = ''; el.diaryId = ''; commit(); }
+          break;
         case 'qdir': quickAddSeg(+b.dataset.dx, +b.dataset.dy, quickState.len); break;
         case 'qCloseRoom': quickCloseRoom(); break;
         case 'qResetOrigin': quickState.chainIds = []; quickState.turnSign = 0; syncQuickPad(); renderPanel(); requestRender(); toast('Toca el plano para elegir el nuevo punto inicial', 'info'); break;
@@ -3842,18 +4379,21 @@ Respeta exactamente la posición de muros, puertas, ventanas y muebles del plano
     }, pui.layers3d || {});
   }
 
-  function openRender3DModal(editable = false) {
+  function openRender3DModal(editable = false, extraOpts = {}) {
     const savedL = getSaved3DLayers();
     const list0 = plan().elements;
     const b0 = bbox(list0) || { x1: 0, y1: 0, x2: 800, y2: 600 };
     const roomsList = list0.filter((e) => e.type === 'room' && e.points.length >= 3);
     const startPt = roomsList.length ? centroid(roomsList[0].points) : { x: (b0.x1 + b0.x2) / 2, y: (b0.y1 + b0.y2) / 2 };
+    const startFP = !!(editable || extraOpts.startWalk);
+    const interiorPlansCount = (S().plans || []).filter((p) => p.scope !== 'exterior' && (p.elements || []).length > 0).length;
     const state3d = Object.assign({
       editable: !!editable,
       sel3dId: null,
-      camMode: editable ? 'fp' : 'orbit',
+      camMode: startFP ? 'fp' : 'orbit',
+      multiFloor: 'single',
       yaw: -35, pitch: 42, zoom: 1, wallCut: 0.78, hideDemo: true,
-      fpX: startPt.x, fpY: startPt.y, fpYaw: 0, fpPitch: -3, eyeZ: 165,
+      fpX: startPt.x, fpY: startPt.y, fpYaw: 0, fpPitch: -3, eyeZ: 170,
       animDoors: 0, animGarage: 0, animWindows: 0, animShutters: 0, animKitchen: 0, nightMode: false,
     }, savedL);
     const GEM_KEY = 'mi-reforma:gemini:key';
@@ -3869,12 +4409,19 @@ Respeta exactamente la posición de muros, puertas, ventanas y muebles del plano
         <div id="r3dPane">
           <div class="r3d-cam-bar">
             <div class="seg sm" id="r3dCamSeg">
-              <button class="${state3d.camMode === 'fp' ? 'active' : ''}" data-cam="fp">${icon('walk', 14)}<span>Primera persona</span></button>
+              <button class="${state3d.camMode === 'fp' ? 'active' : ''}" data-cam="fp">${icon('walk', 14)}<span>Pasear (1,70 m)</span></button>
               <button class="${state3d.camMode === 'orbit' ? 'active' : ''}" data-cam="orbit">${icon('box', 14)}<span>Maqueta 3D</span></button>
+            </div>
+            <div id="r3dMultiWrap" style="display:${state3d.camMode === 'orbit' && interiorPlansCount > 1 ? 'flex' : 'none'};align-items:center;gap:6px">
+              <label class="field inline-f"><span>${icon('building', 14)} Vista:</span><select id="r3dMultiSel">
+                <option value="single">Solo ${esc(plan().name)}</option>
+                <option value="stacked">Edificio apilado (${interiorPlansCount} plantas)</option>
+                <option value="exploded">Plantas desplegadas (${interiorPlansCount} plantas)</option>
+              </select></label>
             </div>
             <div id="r3dFpJumpWrap" style="display:${state3d.camMode === 'fp' ? 'flex' : 'none'};align-items:center;gap:8px;flex-wrap:wrap">
               ${roomsList.length ? `<label class="field inline-f"><span>Ir a:</span><select id="r3dFpRoom">${roomsList.map((r, i) => `<option value="${i}">${esc(r.name || 'Estancia ' + (i + 1))}</option>`).join('')}</select></label>` : ''}
-              <label class="field inline-f"><span>Altura ojos</span><input type="range" id="r3dEyeZ" min="100" max="200" step="5" value="165" style="width:90px"><em id="r3dEyeLbl" class="small muted">165 cm</em></label>
+              <label class="field inline-f"><span>Altura ojos</span><input type="range" id="r3dEyeZ" min="100" max="200" step="5" value="170" style="width:90px"><em id="r3dEyeLbl" class="small muted">170 cm</em></label>
             </div>
           </div>
           <div class="r3d-canvas-wrap">
@@ -4014,18 +4561,24 @@ Respeta exactamente la posición de muros, puertas, ventanas y muebles del plano
         // Cambio entre Primera persona y Maqueta 3D (Órbita)
         const dpad = $('#r3dDpad', card);
         const fpJump = $('#r3dFpJumpWrap', card);
+        const multiWrap = $('#r3dMultiWrap', card);
         const orbitCtrls = $('#r3dOrbitCtrls', card);
         const hintEl = $('#r3dHint', card);
         const syncCamUI = () => {
           const isFP = state3d.camMode === 'fp';
           dpad.style.display = isFP ? 'grid' : 'none';
           fpJump.style.display = isFP ? 'flex' : 'none';
+          if (multiWrap) multiWrap.style.display = !isFP && interiorPlansCount > 1 ? 'flex' : 'none';
           orbitCtrls.style.display = isFP ? 'none' : '';
           hintEl.textContent = isFP
-            ? (editable ? 'Toca un mueble para editarlo · Arrastra para mirar · Flechas o WASD para caminar' : 'Arrastra para mirar alrededor · Usa las flechas o WASD para caminar')
-            : (editable ? 'Toca un mueble para editarlo · Arrastra para rotar 360° e inclinar' : 'Arrastra para rotar 360° e inclinar · Solo visualización');
+            ? 'Arrastra para mirar · Cruceta o WASD para caminar · Toca interruptores o chinchetas de fotos en la pared'
+            : (editable ? 'Toca un mueble para editarlo · Arrastra para rotar 360° e inclinar' : 'Arrastra para rotar 360° · Toca interruptores o chinchetas de fotos');
           draw();
         };
+        $('#r3dMultiSel', card)?.addEventListener('change', (e) => {
+          state3d.multiFloor = e.target.value;
+          draw();
+        });
         $('#r3dCamSeg', card).addEventListener('click', (e) => {
           const b = e.target.closest('[data-cam]'); if (!b) return;
           $$('#r3dCamSeg button', card).forEach((x) => x.classList.toggle('active', x === b));
@@ -4101,17 +4654,24 @@ Respeta exactamente la posición de muros, puertas, ventanas y muebles del plano
         });
         canvas.addEventListener('pointerup', (e) => {
           dragging = false;
-          if (!moved && editable && state3d._hitList) {
-            const rect = canvas.getBoundingClientRect();
-            const cx = (e.clientX - rect.left) * (canvas.width / rect.width);
-            const cy = (e.clientY - rect.top) * (canvas.height / rect.height);
-            let best = null, bd = Infinity;
-            state3d._hitList.forEach((h) => {
-              const d = Math.hypot(cx - h.x, cy - h.y);
-              if (d < h.r && d < bd) { bd = d; best = h; }
-            });
-            state3d.sel3dId = best ? best.id : null;
-            renderEdit3dBar(); draw();
+          if (!moved) {
+            const hit = window.Plan3D ? Plan3D.pick(canvas, e.clientX, e.clientY) : null;
+            const hitEl = hit ? byId(hit.id) : null;
+            if (hitEl && hitEl.type === 'pin' && (hitEl.photo || hitEl.diaryId)) {
+              openPinPhotoModal(hitEl);
+              return;
+            }
+            if (hitEl && hitEl.type === 'sym' && ['interruptor', 'conmutador', 'sensorPres'].includes(hitEl.kind)) {
+              toggleSwitchLive(hitEl, els());
+              state3d.nightMode = true;
+              $('#r3dNightBtn', card)?.classList.add('on');
+              draw();
+              return;
+            }
+            if (editable) {
+              state3d.sel3dId = hit ? hit.id : null;
+              renderEdit3dBar(); draw();
+            }
           }
         });
         canvas.addEventListener('pointercancel', () => { dragging = false; });
@@ -4151,20 +4711,22 @@ Respeta exactamente la posición de muros, puertas, ventanas y muebles del plano
         });
         $('#r3dOpenCge', card).addEventListener('click', () => { Modal.close(); Obra.openTab('electric'); });
         $('#r3dReset', card).addEventListener('click', () => {
-          Object.assign(state3d, { yaw: -35, pitch: 42, zoom: 1, wallCut: 0.78, fpX: startPt.x, fpY: startPt.y, fpYaw: 0, fpPitch: -3, eyeZ: 165 });
-          $('#r3dCut', card).value = 0.78; $('#r3dZoom', card).value = 1; $('#r3dEyeZ', card).value = 165; $('#r3dEyeLbl', card).textContent = '165 cm';
+          Object.assign(state3d, { yaw: -35, pitch: 42, zoom: 1, wallCut: 0.78, fpX: startPt.x, fpY: startPt.y, fpYaw: 0, fpPitch: -3, eyeZ: 170 });
+          $('#r3dCut', card).value = 0.78; $('#r3dZoom', card).value = 1; $('#r3dEyeZ', card).value = 170; $('#r3dEyeLbl', card).textContent = '170 cm';
           draw();
         });
         if (!editable) {
           $('#r3dDownload', card).addEventListener('click', () => {
             canvas.toBlob((blob) => { download(`render-3d-${plan().name.replace(/\s+/g, '_')}.png`, blob); toast('Render 3D descargado', 'success'); }, 'image/png');
           });
-          $('#r3dSaveDiary', card).addEventListener('click', () => {
+          $('#r3dSaveDiary', card).addEventListener('click', async () => {
             const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
-            S().diary.unshift({ id: uid(), date: localISO(), phase: 'Render 3D', zone: plan().name, title: `Render 3D · ${plan().name}`, notes: 'Captura 3D generada desde el editor de planos.', photo: dataUrl, created: Date.now() });
+            const entryId = uid();
+            const ref = typeof PhotoStore !== 'undefined' ? await PhotoStore.savePhoto(dataUrl, 'd_' + entryId) : dataUrl;
+            S().diary.unshift({ id: entryId, date: localISO(), phase: 'Render 3D', zone: plan().name, title: `Render 3D · ${plan().name}`, notes: 'Captura 3D generada desde el editor de planos.', photo: ref, created: Date.now() });
             Store.save(); toast('Guardada en Obra → Diario y fotos', 'success');
           });
-          $('#r3dPdf', card).addEventListener('click', () => { Modal.close(); openReportModal(); });
+          $('#r3dPdf', card).addEventListener('click', () => { Modal.close(); openReportModal('trades'); });
         }
         if (editable) return;
 
@@ -4357,65 +4919,143 @@ Respeta exactamente la posición de muros, puertas, ventanas y muebles del plano
     return `<div class="rep-legend">${items.map(([c, l]) => `<span><i style="background:${c}"></i>${esc(l)}</span>`).join('')}</div>`;
   }
 
-  function openReportModal() {
+  function buildTradeNotesForPlan(p, tradeKey) {
+    const list = p.elements || [];
+    if (tradeKey === 'alba') {
+      const st = stats(p);
+      const wallTxt = Object.entries(st.walls).map(([k, v]) => `<b>${esc(WALL_STATUS[k] || k)}:</b> ${fmtNum(v.len)} m (${fmtNum(v.area)} m²)`).join(' · ') || 'Sin muros';
+      return `<div class="rep-trade-bar"><span><b>REPLANTEO Y ALBAÑILERÍA:</b> Cotas expresadas en medida interior útil (luz libre).</span><span>${wallTxt}</span><span>Carpintería: <b>${st.doors}</b> pta · <b>${st.windows}</b> vent</span></div>`;
+    }
+    if (tradeKey === 'elec') {
+      const heights = [];
+      const seen = new Set();
+      list.filter((e) => e.type === 'sym' && (SYMBOLS[e.kind]?.group === 'elec')).forEach((y) => {
+        const key = `${y.kind}:${Math.round(y.height ?? SYMBOLS[y.kind].h ?? 0)}`;
+        if (seen.has(key)) return;
+        seen.add(key);
+        heights.push(`${esc(SYMBOLS[y.kind].label)}: <b>h=${Math.round(y.height ?? SYMBOLS[y.kind].h ?? 0)} cm</b>`);
+      });
+      const cirCount = {};
+      list.filter((e) => e.type === 'sym' || e.type === 'furn').forEach((e) => {
+        const cid = Obra.inferCircuitId(e);
+        if (cid) cirCount[cid] = (cirCount[cid] || 0) + 1;
+      });
+      const cirStr = Object.entries(cirCount).map(([cid, n]) => {
+        const c = (S().electrical?.circuits || []).find((x) => x.id === cid);
+        return `<b>${esc(c ? c.code : cid.toUpperCase())}</b> (${n} ptos)`;
+      }).join(' · ');
+      return `<div class="rep-trade-bar"><span><b>ALTURAS MECANISMOS:</b> ${heights.slice(0, 6).join(' · ') || 'Estándar'}</span>${cirStr ? `<span><b>CIRCUITOS CGE:</b> ${cirStr}</span>` : ''}</div>`;
+    }
+    if (tradeKey === 'fonta') {
+      const items = [];
+      const seen = new Set();
+      list.filter((e) => e.type === 'sym' && SYMBOLS[e.kind]?.group === 'fonta').forEach((y) => {
+        const key = `${y.kind}:${Math.round(y.height ?? SYMBOLS[y.kind].h ?? 0)}`;
+        if (seen.has(key)) return;
+        seen.add(key);
+        items.push(`${esc(SYMBOLS[y.kind].label)}: <b>h=${Math.round(y.height ?? SYMBOLS[y.kind].h ?? 0)} cm</b>`);
+      });
+      return `<div class="rep-trade-bar"><span><b>FONTANERÍA Y SANEAMIENTO:</b> ${items.join(' · ') || 'Respetar pendientes mínimas ≥ 1,5% hacia bajantes'}</span></div>`;
+    }
+    if (tradeKey === 'clima') {
+      return `<div class="rep-trade-bar"><span><b>CLIMATIZACIÓN Y DOMÓTICA:</b> Conductos por falso techo registrable · Retorno libre e impulsión aislada</span></div>`;
+    }
+    return '';
+  }
+
+  function openReportModal(presetMode = 'trades') {
     const plans = S().plans || [];
+    const isTrade = presetMode === 'trades';
     Modal.open({
-      title: 'Generar Memoria Técnica de Planos (PDF)',
+      title: 'Exportar Pack de Planos PDF por Gremios / Memoria Técnica',
       wide: true,
-      body: `<div class="callout" style="margin-bottom:14px">${icon('file', 18)}
-          <div>Genera un documento técnico multipágina listo para imprimir o guardar como <b>PDF</b> con portada, planos 2D acotados, vistas 3D, planos de instalaciones, leyendas y cuadro de mediciones.</div>
+      body: `<div class="callout" style="margin-bottom:12px">${icon('hammer', 18)}
+          <div>Elige un <b>Pack rápido por gremio</b> en un clic para entregar a cada profesional solo su plano limpio con cajetín, escala, leyenda y cuadro de alturas/mediciones:</div>
+        </div>
+        <div class="chips" id="repQuickPresets" style="margin-bottom:14px">
+          <button type="button" class="chip ${isTrade ? 'on' : ''}" data-rpreset="all_trades">${icon('layers', 13)} Pack Obra por Gremios (4 láminas)</button>
+          <button type="button" class="chip" data-rpreset="alba">${icon('wall', 13)} Solo Albañilería y Cotas</button>
+          <button type="button" class="chip" data-rpreset="elec">${icon('bolt', 13)} Solo Electricidad y Luces</button>
+          <button type="button" class="chip" data-rpreset="fonta_clima">${icon('drop', 13)} Solo Fontanería y Clima</button>
+          <button type="button" class="chip ${!isTrade ? 'on' : ''}" data-rpreset="full">${icon('file', 13)} Memoria completa + 3D</button>
         </div>
         <div class="grid2" style="margin-bottom:14px">
           <label class="field"><span>Formato de página</span><select id="repSize">
             <option value="A4 landscape">A4 Horizontal (recomendado para planos)</option>
+            <option value="A3 landscape">A3 Horizontal (plano grande de obra)</option>
             <option value="A4 portrait">A4 Vertical (formato memoria)</option>
-            <option value="A3 landscape">A3 Horizontal (plano grande)</option>
           </select></label>
-          <label class="field"><span>Título de la memoria</span><input id="repTitle" value="${esc('Memoria Técnica · ' + (S().project.name || 'Mi Reforma'))}"></label>
+          <label class="field"><span>Título del documento</span><input id="repTitle" value="${esc((isTrade ? 'Planos de Obra por Gremios · ' : 'Memoria Técnica · ') + (S().project.name || 'Mi Reforma'))}"></label>
         </div>
         <div class="rep-sec">
-          <b>Planos a incluir</b>
-          <div class="rep-chks">${plans.map((p) => `<label class="chk"><input type="checkbox" data-rp="${p.id}" checked> ${esc((p.level ? p.level + ' · ' : '') + p.name)} <small class="muted">(${p.scope === 'exterior' ? 'Exterior' : 'Interior'})</small></label>`).join('')}</div>
+          <b>Plantas a incluir</b>
+          <div class="rep-chks">${plans.map((p) => `<label class="chk"><input type="checkbox" data-rp="${p.id}" ${(p.elements || []).length > 0 || p.id === plan().id ? 'checked' : ''}> ${esc((p.level ? p.level + ' · ' : '') + p.name)} <small class="muted">(${(p.elements || []).length} elem.)</small></label>`).join('')}</div>
         </div>
         <div class="rep-sec">
-          <b>Láminas por cada plano</b>
+          <b>Láminas separadas por especialidad</b>
           <div class="rep-chks">
-            <label class="chk"><input type="checkbox" id="rv2d" checked> Plano 2D acotado (Distribución y mobiliario)</label>
-            <label class="chk"><input type="checkbox" id="rv3d" checked> Vista 3D isométrica (con escaleras y huecos)</label>
-            <label class="chk"><input type="checkbox" id="rvClima" checked> Plano de Aire Acondicionado y conductos (si tiene elementos)</label>
-            <label class="chk"><input type="checkbox" id="rvElec" checked> Plano de Iluminación y Electricidad (si tiene elementos)</label>
-            <label class="chk"><input type="checkbox" id="rvFonta" checked> Plano de Fontanería y Agua (si tiene elementos)</label>
-            <label class="chk"><input type="checkbox" id="rvDomo" checked> Plano de Domótica y Control (si tiene elementos)</label>
+            <label class="chk"><input type="checkbox" id="rvAlba" checked> <b>1. Albañilería, Demoliciones y Replanteo Acotado</b> (sin muebles)</label>
+            <label class="chk"><input type="checkbox" id="rv2d" ${!isTrade ? 'checked' : ''}> Distribución amueblada acotada (2D)</label>
+            <label class="chk"><input type="checkbox" id="rvElec" checked> <b>2. Electricidad, Iluminación y Encendidos</b> (con curvas de llaves y CGE)</label>
+            <label class="chk"><input type="checkbox" id="rvFonta" checked> <b>3. Fontanería, Agua AF/AC y Saneamiento</b></label>
+            <label class="chk"><input type="checkbox" id="rvClima" checked> <b>4. Climatización, Conductos y Domótica</b></label>
+            <label class="chk"><input type="checkbox" id="rv3d" ${!isTrade ? 'checked' : ''}> Vista 3D isométrica de apoyo</label>
           </div>
         </div>
         <div class="rep-sec">
           <b>Detalles y anexos técnicos</b>
           <div class="rep-chks">
-            <label class="chk"><input type="checkbox" id="raCover" checked> Portada e índice de planos</label>
-            <label class="chk"><input type="checkbox" id="raLegend" checked> Leyenda técnica en cada plano</label>
-            <label class="chk"><input type="checkbox" id="raMeasures" checked> Cuadro de superficies, mediciones (+10% merma) e instalaciones</label>
-            <label class="chk"><input type="checkbox" id="raNotes" checked> Anotaciones y pines en la vista 3D</label>
+            <label class="chk"><input type="checkbox" id="raCover" checked> Portada e índice de láminas</label>
+            <label class="chk"><input type="checkbox" id="raLegend" checked> Leyenda técnica y barra de alturas por gremio</label>
+            <label class="chk"><input type="checkbox" id="raMeasures" checked> Cuadro de superficies útiles, rodapié neto y m² netos de paredes</label>
+            <label class="chk"><input type="checkbox" id="raForceEmpty"> Generar lámina aunque la planta aún no tenga símbolos de ese gremio</label>
           </div>
         </div>`,
-      foot: `<button class="btn" data-modal-close>Cancelar</button><button class="btn primary" id="repGenBtn">${icon('download', 16)} Generar PDF / Imprimir</button>`,
+      foot: `<button class="btn" data-modal-close>Cancelar</button><button class="btn primary" id="repGenBtn">${icon('download', 16)} Generar PDF por Gremios / Imprimir</button>`,
       onOpen(card) {
+        $('#repQuickPresets', card).addEventListener('click', (e) => {
+          const b = e.target.closest('[data-rpreset]'); if (!b) return;
+          $$('#repQuickPresets .chip', card).forEach((x) => x.classList.toggle('active', x === b));
+          $$('#repQuickPresets .chip', card).forEach((x) => x.classList.toggle('on', x === b));
+          const pr = b.dataset.rpreset;
+          const setC = (id, v) => { const el = $('#' + id, card); if (el) el.checked = v; };
+          const pname = S().project.name || 'Mi Reforma';
+          if (pr === 'all_trades') {
+            setC('rvAlba', true); setC('rv2d', false); setC('rvElec', true); setC('rvFonta', true); setC('rvClima', true); setC('rv3d', false); setC('raMeasures', true);
+            $('#repTitle', card).value = `Pack de Planos por Gremios · ${pname}`;
+          } else if (pr === 'alba') {
+            setC('rvAlba', true); setC('rv2d', true); setC('rvElec', false); setC('rvFonta', false); setC('rvClima', false); setC('rv3d', false); setC('raMeasures', true);
+            $('#repTitle', card).value = `Plano de Albañilería y Replanteo · ${pname}`;
+          } else if (pr === 'elec') {
+            setC('rvAlba', false); setC('rv2d', false); setC('rvElec', true); setC('rvFonta', false); setC('rvClima', false); setC('rv3d', false); setC('raForceEmpty', true);
+            $('#repTitle', card).value = `Plano de Electricidad e Iluminación · ${pname}`;
+          } else if (pr === 'fonta_clima') {
+            setC('rvAlba', false); setC('rv2d', false); setC('rvElec', false); setC('rvFonta', true); setC('rvClima', true); setC('rv3d', false); setC('raForceEmpty', true);
+            $('#repTitle', card).value = `Planos de Fontanería y Climatización · ${pname}`;
+          } else {
+            setC('rvAlba', true); setC('rv2d', true); setC('rvElec', true); setC('rvFonta', true); setC('rvClima', true); setC('rv3d', true); setC('raMeasures', true);
+            $('#repTitle', card).value = `Memoria Técnica Completa · ${pname}`;
+          }
+        });
         $('#repGenBtn', card).addEventListener('click', () => {
           const selIds = $$('[data-rp]:checked', card).map((c) => c.dataset.rp);
-          if (!selIds.length) { toast('Selecciona al menos un plano', 'warn'); return; }
+          if (!selIds.length) { toast('Selecciona al menos una planta', 'warn'); return; }
           const opts = {
             pageSize: $('#repSize', card).value,
-            title: $('#repTitle', card).value.trim() || 'Memoria Técnica',
+            title: $('#repTitle', card).value.trim() || 'Planos de Obra',
             planIds: selIds,
+            vAlba: $('#rvAlba', card).checked,
             v2d: $('#rv2d', card).checked,
             v3d: $('#rv3d', card).checked,
             vClima: $('#rvClima', card).checked,
             vElec: $('#rvElec', card).checked,
             vFonta: $('#rvFonta', card).checked,
-            vDomo: $('#rvDomo', card).checked,
+            vDomo: $('#rvClima', card).checked,
+            forceEmpty: $('#raForceEmpty', card).checked,
             cover: $('#raCover', card).checked,
             legend: $('#raLegend', card).checked,
             measures: $('#raMeasures', card).checked,
-            notes3d: $('#raNotes', card).checked,
+            notes3d: true,
           };
           Modal.close();
           generateTechnicalReport(opts);
@@ -4432,27 +5072,52 @@ Respeta exactamente la posición de muros, puertas, ventanas y muebles del plano
 
     selPlans.forEach((p) => {
       const st = stats(p);
+      if (opts.vAlba) {
+        const albaLayers = Object.assign({}, DEF_LAYERS, { grid: false, rooms: true, walls: true, openings: true, furn: false, elec: false, fonta: false, clima: false, domo: false, dims: true, text: true, pins: false, sketch: false });
+        sheets.push({
+          plan: p, st,
+          spec: '01 · Albañilería, Demoliciones y Cotas Interiores',
+          content: buildPlanSVGForReport(p, albaLayers, true),
+          legend: opts.legend ? (buildTradeNotesForPlan(p, 'alba') + buildLegendForPlan(p, albaLayers)) : '',
+        });
+      }
       if (opts.v2d) {
-        const layers = Object.assign({}, DEF_LAYERS, VIEW_PRESETS.distribucion.layers);
-        sheets.push({ plan: p, st, spec: 'Distribución y mobiliario (2D acotado)', content: buildPlanSVGForReport(p, layers, true), legend: opts.legend ? buildLegendForPlan(p, layers) : '' });
+        const layers = Object.assign({}, DEF_LAYERS, VIEW_PRESETS.distribucion.layers, { grid: false });
+        sheets.push({ plan: p, st, spec: 'Distribución y Mobiliario (2D acotado)', content: buildPlanSVGForReport(p, layers, true), legend: opts.legend ? buildLegendForPlan(p, layers) : '' });
+      }
+      if (opts.vElec && (opts.forceEmpty || hasGroup(p, 'elec'))) {
+        const layers = Object.assign({}, DEF_LAYERS, VIEW_PRESETS.elec.layers, { grid: false });
+        sheets.push({
+          plan: p, st,
+          spec: '02 · Electricidad, Encendidos y Cuadro CGE',
+          content: buildPlanSVGForReport(p, layers, true),
+          legend: opts.legend ? (buildTradeNotesForPlan(p, 'elec') + buildLegendForPlan(p, layers)) : '',
+        });
+      }
+      if (opts.vFonta && (opts.forceEmpty || hasGroup(p, 'fonta'))) {
+        const layers = Object.assign({}, DEF_LAYERS, VIEW_PRESETS.fonta.layers, { grid: false });
+        sheets.push({
+          plan: p, st,
+          spec: '03 · Fontanería, Agua AF/AC y Saneamiento',
+          content: buildPlanSVGForReport(p, layers, true),
+          legend: opts.legend ? (buildTradeNotesForPlan(p, 'fonta') + buildLegendForPlan(p, layers)) : '',
+        });
+      }
+      if (opts.vClima && (opts.forceEmpty || hasGroup(p, 'clima') || hasGroup(p, 'domo'))) {
+        const layers = Object.assign({}, DEF_LAYERS, VIEW_PRESETS.clima.layers, { domo: true, grid: false });
+        sheets.push({
+          plan: p, st,
+          spec: '04 · Climatización, Conductos y Domótica',
+          content: buildPlanSVGForReport(p, layers, true),
+          legend: opts.legend ? (buildTradeNotesForPlan(p, 'clima') + buildLegendForPlan(p, layers)) : '',
+        });
       }
       if (opts.v3d) {
         const c = document.createElement('canvas'); c.width = 1400; c.height = 820;
         const savedL = getSaved3DLayers();
         render3DCanvas(c, Object.assign({ yaw: -35, pitch: 42, zoom: 1, wallCut: 0.78, hideDemo: true }, savedL, { showLegend: opts.legend, showNotes: opts.notes3d }), p);
-        sheets.push({ plan: p, st, spec: 'Perspectiva 3D isométrica', content: `<img src="${c.toDataURL('image/png')}" style="width:100%;height:100%;object-fit:contain;display:block">`, legend: '' });
+        sheets.push({ plan: p, st, spec: 'Perspectiva 3D Isométrica', content: `<img src="${c.toDataURL('image/png')}" style="width:100%;height:100%;object-fit:contain;display:block">`, legend: '' });
       }
-      const specs = [
-        [opts.vClima, 'clima', 'Aire Acondicionado y Conductos'],
-        [opts.vElec, 'elec', 'Iluminación y Electricidad'],
-        [opts.vFonta, 'fonta', 'Fontanería y Agua'],
-        [opts.vDomo, 'domo', 'Domótica y Control'],
-      ];
-      specs.forEach(([on, key, label]) => {
-        if (!on || !hasGroup(p, key)) return;
-        const layers = Object.assign({}, DEF_LAYERS, VIEW_PRESETS[key].layers);
-        sheets.push({ plan: p, st, spec: label, content: buildPlanSVGForReport(p, layers, true), legend: opts.legend ? buildLegendForPlan(p, layers) : '' });
-      });
     });
 
     const totalArea = selPlans.reduce((a, p) => a + stats(p).area, 0);
@@ -4460,17 +5125,17 @@ Respeta exactamente la posición de muros, puertas, ventanas y muebles del plano
 
     const coverHTML = opts.cover ? `<section class="page cover">
       <div class="cov-bar"></div>
-      <div class="cov-top"><span>MEMORIA TÉCNICA Y PLANOS DE REFORMA</span><span>${todayStr}</span></div>
+      <div class="cov-top"><span>DOCUMENTACIÓN TÉCNICA DE OBRA POR GREMIOS</span><span>${todayStr}</span></div>
       <h1>${esc(opts.title)}</h1>
-      <p class="cov-sub">${esc(P.address || 'Documentación gráfica y cuadro de mediciones')}</p>
+      <p class="cov-sub">${esc(P.address || 'Planos acotados por especialidad y cuadro neto de mediciones')}</p>
       <div class="cov-kpis">
         <div><span>Superficie útil total</span><b>${fmtNum(totalArea)} m²</b></div>
-        <div><span>Planos incluidos</span><b>${selPlans.length}</b></div>
+        <div><span>Plantas incluidas</span><b>${selPlans.length}</b></div>
         <div><span>Total láminas</span><b>${sheets.length}</b></div>
         <div><span>Presupuesto</span><b>${P.budget ? fmtMoney(P.budget) : '—'}</b></div>
       </div>
-      <h3>Índice de láminas</h3>
-      <table class="rep-tbl"><thead><tr><th>Nº</th><th>Planta / Plano</th><th>Tipo</th><th>Especialidad</th><th class="num">Sup. útil</th></tr></thead><tbody>
+      <h3>Índice de láminas por gremio</h3>
+      <table class="rep-tbl"><thead><tr><th>Nº</th><th>Planta / Plano</th><th>Tipo</th><th>Gremio / Especialidad</th><th class="num">Sup. útil</th></tr></thead><tbody>
         ${sheets.map((sh, i) => `<tr><td><b>${String(i + 1).padStart(2, '0')}</b></td><td>${esc((sh.plan.level ? sh.plan.level + ' · ' : '') + sh.plan.name)}</td><td>${sh.plan.scope === 'exterior' ? 'Exterior' : 'Interior'}</td><td>${esc(sh.spec)}</td><td class="num">${fmtNum(sh.st.area)} m²</td></tr>`).join('')}
       </tbody></table>
     </section>` : '';
@@ -4481,29 +5146,29 @@ Respeta exactamente la posición de muros, puertas, ventanas y muebles del plano
       <footer class="cajetin">
         <div><span>PROYECTO</span><b>${esc(P.name || 'Mi Reforma')}</b></div>
         <div><span>PLANO / PLANTA</span><b>${esc((sh.plan.level ? sh.plan.level + ' · ' : '') + sh.plan.name)}</b></div>
-        <div><span>ESPECIALIDAD</span><b>${esc(sh.spec)}</b></div>
+        <div><span>GREMIO / LÁMINA</span><b>${esc(sh.spec)}</b></div>
         <div><span>SUPERFICIE</span><b>${fmtNum(sh.st.area)} m²</b></div>
         <div><span>FECHA</span><b>${new Date().toLocaleDateString('es-ES')}</b></div>
-        <div class="num-box"><span>LÁMINA</span><b>${String(i + 1).padStart(2, '0')} / ${String(sheets.length).padStart(2, '0')}</b></div>
+        <div class="num-box"><span>HOJA</span><b>${String(i + 1).padStart(2, '0')} / ${String(sheets.length).padStart(2, '0')}</b></div>
       </footer>
     </section>`).join('');
 
     const measuresHTML = opts.measures ? `<section class="page measures">
-      <h2>Anexo · Cuadro de superficies, mediciones e instalaciones</h2>
+      <h2>Anexo · Cuadro neto de superficies, rodapiés, paramentos e instalaciones</h2>
       ${selPlans.map((p) => {
         const st = stats(p);
         const ducts = {};
         p.elements.filter((e) => e.type === 'duct').forEach((d) => { const k = d.kind || 'impulsion'; ducts[k] = (ducts[k] || 0) + wlen(d) / 100; });
         return `<div class="mblock">
-          <h3>${esc((p.level ? p.level + ' · ' : '') + p.name)} <small>(${p.scope === 'exterior' ? 'Exterior' : 'Interior'} · ${fmtNum(st.area)} m²)</small></h3>
-          ${st.rooms.length ? `<table class="rep-tbl"><thead><tr><th>Estancia</th><th class="num">Útil (m²)</th><th class="num">+10% merma</th><th class="num">Rodapié (m)</th><th class="num">Paredes (m²)</th><th>Acabado suelo</th></tr></thead><tbody>
-            ${st.rooms.map((r) => `<tr><td><b>${esc(r.name)}</b></td><td class="num">${fmtNum(r.area)}</td><td class="num">${fmtNum(r.area * 1.1)}</td><td class="num">${fmtNum(r.perim)}</td><td class="num">${fmtNum(r.perim * (r.ceiling / 100))}</td><td>${esc(r.floor || '—')}</td></tr>`).join('')}
+          <h3>${esc((p.level ? p.level + ' · ' : '') + p.name)} <small>(${p.scope === 'exterior' ? 'Exterior' : 'Interior'} · ${fmtNum(st.area)} m² útiles)</small></h3>
+          ${st.rooms.length ? `<table class="rep-tbl"><thead><tr><th>Estancia</th><th class="num">Útil (m²)</th><th class="num">Suelo +10%</th><th class="num">Rodapié neto (m)</th><th class="num">Paredes netas (m²)</th><th>Acabado suelo</th></tr></thead><tbody>
+            ${st.rooms.map((r) => `<tr><td><b>${esc(r.name)}</b></td><td class="num">${fmtNum(r.area)}</td><td class="num">${fmtNum(r.area * 1.1)}</td><td class="num">${fmtNum(r.skirtingNet ?? r.perim)}</td><td class="num">${fmtNum(r.wallsNet ?? (r.perim * (r.ceiling / 100)))}</td><td>${esc(r.floor || '—')}</td></tr>`).join('')}
           </tbody></table>` : ''}
           <div class="m-mini">
-            <div><b>Muros:</b> ${Object.entries(st.walls).map(([k, v]) => `${WALL_STATUS[k] || k}: ${fmtNum(v.len)} m (${fmtNum(v.area)} m²)`).join(' · ') || '—'}</div>
+            <div><b>Albañilería (muros):</b> ${Object.entries(st.walls).map(([k, v]) => `${WALL_STATUS[k] || k}: ${fmtNum(v.len)} m (${fmtNum(v.area)} m²)`).join(' · ') || '—'}</div>
             <div><b>Carpintería:</b> ${st.doors} puertas · ${st.windows} ventanas · ${st.furn} muebles/elementos</div>
-            ${Object.keys(st.syms).length ? `<div><b>Instalaciones:</b> ${Object.entries(st.syms).map(([k, n]) => `${(SYMBOLS[k] || { label: k }).label}: ${n}`).join(' · ')}</div>` : ''}
-            ${Object.keys(ducts).length ? `<div><b>Conductos / Tuberías:</b> ${Object.entries(ducts).map(([k, m]) => `${(DUCT_KINDS[k] || { label: k }).label}: ${fmtNum(m)} m`).join(' · ')}</div>` : ''}
+            ${Object.keys(st.syms).length ? `<div><b>Mecanismos y tomas:</b> ${Object.entries(st.syms).map(([k, n]) => `${(SYMBOLS[k] || { label: k }).label}: ${n}`).join(' · ')}</div>` : ''}
+            ${Object.keys(ducts).length ? `<div><b>Conductos / Tuberías (+0% neto):</b> ${Object.entries(ducts).map(([k, m]) => `${(DUCT_KINDS[k] || { label: k }).label}: ${fmtNum(m)} m`).join(' · ')}</div>` : ''}
           </div>
         </div>`;
       }).join('')}
@@ -4527,6 +5192,7 @@ Respeta exactamente la posición de muros, puertas, ventanas y muebles del plano
         .cov-kpis b { font-size: 18px; }
         .sheet { border: 1.5px solid #1e293b; padding: 6mm; height: 95vh; }
         .sheet-body { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+        .rep-trade-bar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; padding: 5px 8px; border-top: 1px solid #cbd5e1; background: #f8fafc; font-size: 10px; color: #0f172a; }
         .rep-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 6px 8px; border-top: 1px solid #cbd5e1; font-size: 10.5px; color: #334155; }
         .rep-legend span { display: inline-flex; align-items: center; gap: 5px; }
         .rep-legend i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
@@ -4639,11 +5305,122 @@ Respeta exactamente la posición de muros, puertas, ventanas y muebles del plano
     return inside;
   }
 
+  function findDoorBlockedSwitches(list = els()) {
+    const walls = new Map(list.filter((e) => e.type === 'wall').map((w) => [w.id, w]));
+    const switches = list.filter((e) => e.type === 'sym' && ['interruptor', 'conmutador', 'termostato', 'termostatoZona', 'videoportero'].includes(e.kind));
+    if (!switches.length) return [];
+    const res = [];
+    list.filter((e) => e.type === 'door' && !['corredera', 'correderaDoble', 'garaje', 'hueco'].includes(e.kind)).forEach((d) => {
+      const w = walls.get(d.wallId);
+      if (!w) return;
+      const L = wlen(w); if (L < 20) return;
+      const ux = (w.x2 - w.x1) / L, uy = (w.y2 - w.y1) / L;
+      const nx = -uy, ny = ux;
+      const sd = d.side || 1;
+      const cx = w.x1 + (w.x2 - w.x1) * d.t, cy = w.y1 + (w.y2 - w.y1) * d.t;
+      const leaves = (d.kind === 'doble' || d.kind === 'balconera')
+        ? [{ hx: cx - ux * (d.width / 2), hy: cy - uy * (d.width / 2), dir: 1, rad: d.width / 2 }, { hx: cx + ux * (d.width / 2), hy: cy + uy * (d.width / 2), dir: -1, rad: d.width / 2 }]
+        : [{
+          hx: cx + ux * (d.hinge === 'right' ? d.width / 2 : -d.width / 2),
+          hy: cy + uy * (d.hinge === 'right' ? d.width / 2 : -d.width / 2),
+          dir: d.hinge === 'right' ? -1 : 1,
+          rad: d.width || 80,
+        }];
+      leaves.forEach((lf) => {
+        switches.forEach((sw) => {
+          const vx = sw.x - lf.hx, vy = sw.y - lf.hy;
+          const along = vx * ux * lf.dir + vy * uy * lf.dir;
+          const perp = vx * nx * sd + vy * ny * sd;
+          const distH = Math.hypot(vx, vy);
+          // Si está en el cuadrante barrido por la hoja (entre eje de muro y hoja abierta 90°) y a menos del ancho de hoja + 10 cm
+          if (distH <= lf.rad + 10 && distH >= 12 && along >= -12 && perp >= -((w.thick || 15) / 2 + 4) && !(along > lf.rad * 0.88 && perp < 16)) {
+            if (!res.some((r) => r.switchId === sw.id)) {
+              res.push({ switchId: sw.id, doorId: d.id, label: SYMBOLS[sw.kind]?.label || 'Interruptor' });
+            }
+          }
+        });
+      });
+    });
+    return res;
+  }
+
+  function toggleSwitchLive(sw, list = els()) {
+    if (!sw) return false;
+    const next = sw.switchOn === false;
+    sw.switchOn = next;
+    // Sincronizar conmutadores que gobiernen la misma luz
+    if (Array.isArray(sw.switchTargets) && sw.switchTargets.length) {
+      list.forEach((other) => {
+        if (other !== sw && other.type === 'sym' && other.kind === 'conmutador' && Array.isArray(other.switchTargets)) {
+          if (other.switchTargets.some((tid) => sw.switchTargets.includes(tid))) other.switchOn = next;
+        }
+      });
+    } else {
+      // Si el interruptor aún no tiene luces vinculadas manualmente, conmutar las luces de la misma estancia
+      const rooms = list.filter((e) => e.type === 'room' && e.points?.length >= 3);
+      const room = rooms.find((r) => pointInPoly(sw.x, sw.y, r.points)) || rooms.find((r) => r.points.some((pt) => Math.hypot(pt[0] - sw.x, pt[1] - sw.y) < 35));
+      if (room) {
+        list.forEach((l) => {
+          if (((l.type === 'sym' && ['luz', 'foco', 'tiraLed', 'aplique'].includes(l.kind)) || (l.type === 'furn' && l.kind === 'espejoLed')) && pointInPoly(l.x, l.y, room.points)) {
+            l.switchOn = next;
+          }
+        });
+      }
+    }
+    sim2d.lights = true;
+    inline3d.nightMode = true;
+    Store.save();
+    syncTop();
+    syncInline3DHud();
+    renderPanel();
+    requestRender();
+    toast(`${SYMBOLS[sw.kind]?.label || 'Interruptor'}: <b>${next ? 'ENCENDIDO' : 'APAGADO'}</b>`, 'info');
+    return next;
+  }
+
+  function openPinPhotoModal(pinEl) {
+    if (!pinEl) return;
+    const dIt = pinEl.diaryId ? (S().diary || []).find((x) => x.id === pinEl.diaryId) : null;
+    const photoRef = pinEl.photo || (dIt ? dIt.photo : '');
+    if (!photoRef) { toast('Este pin no tiene foto asociada todavía', 'info'); return; }
+    const title = pinEl.label || (dIt ? dIt.title : 'Foto de rozas / obra');
+    const notes = pinEl.note || (dIt ? dIt.notes : '');
+    Modal.open({
+      title: esc(title),
+      wide: true,
+      body: `<img data-photo-ref="${esc(photoRef)}" src="${photoRef.startsWith('data:') ? photoRef : ''}" alt="${esc(title)}" style="width:100%;max-height:72vh;object-fit:contain;border-radius:10px;display:block;background:#0f172a">
+        <p class="muted small" style="margin:10px 0 0">${dIt ? fmtDate(dIt.date, true) + ' · ' + esc(dIt.phase || '') + ' · ' : ''}Posición en plano: X ${fmtLen(pinEl.x)}, Y ${fmtLen(pinEl.y)}</p>
+        ${notes ? `<p style="margin:6px 0 0">${esc(notes).replace(/\n/g, '<br>')}</p>` : ''}`,
+      foot: `<button class="btn primary" data-modal-close>Cerrar</button>`,
+      onOpen(card) {
+        if (typeof PhotoStore !== 'undefined') PhotoStore.hydrate(card);
+      },
+    });
+  }
+
+  function startPinForDiary(diaryId) {
+    const dIt = (S().diary || []).find((x) => x.id === diaryId);
+    if (!dIt) return;
+    pendingDiaryPinId = diaryId;
+    if (dIt.zone) {
+      const targetP = S().plans.find((p) => p.name.toLowerCase() === dIt.zone.toLowerCase() || p.elements.some((e) => e.type === 'room' && (e.name || '').toLowerCase() === dIt.zone.toLowerCase()));
+      if (targetP && targetP.id !== S().activePlan) switchPlan(targetP.id, false);
+    }
+    location.hash = '#plano';
+    setTimeout(() => {
+      setTool('pin');
+      toast(`Toca en el plano la pared o punto exacto de «${esc(dIt.title || 'Foto de obra')}»`, 'info');
+    }, 60);
+  }
+
   function planAudit(p) {
     const list = p.elements || [], warns = [];
     const rooms = list.filter((e) => e.type === 'room' && e.points.length >= 3);
     const lights = list.filter((e) => (e.type === 'sym' && ['luz', 'foco', 'tiraLed', 'aplique'].includes(e.kind)) || (e.type === 'furn' && e.kind === 'espejoLed'));
     const drains = list.filter((e) => (e.type === 'sym' && ['desague', 'bajanteFecal', 'arqueta'].includes(e.kind)) || (e.type === 'furn' && e.kind === 'bajante') || (e.type === 'duct' && e.kind === 'desague'));
+    findDoorBlockedSwitches(list).forEach((b) => {
+      warns.push(`${b.label} queda tapado detrás de la hoja de una puerta al abrir`);
+    });
     if (lights.length > 0) {
       rooms.forEach((r) => {
         if (!lights.some((l) => pointInPoly(l.x, l.y, r.points))) warns.push(`«${r.name || 'Estancia'}» no tiene ningún punto de luz dentro`);
@@ -4656,25 +5433,27 @@ Respeta exactamente la posición de muros, puertas, ventanas y muebles del plano
         if (!hasDrain) warns.push(`«${r.name}» aún no tiene desagüe, arqueta o bajante`);
       }
     });
-    return warns.slice(0, 5);
+    return warns.slice(0, 6);
   }
 
   function openCopyRefsModal() {
     const cur = plan();
     const others = S().plans.filter((p) => p.id !== cur.id);
     if (!others.length) { toast('Crea primero otra planta para copiar sus referencias verticales', 'info'); return; }
+    const defRef = getOnionPlan(cur) || others[0];
     Modal.open({
-      title: `Copiar pilares, bajantes y escaleras a «${esc(cur.name)}»`,
-      body: `<p class="muted" style="margin-top:0">Proyecta en las <b>mismas coordenadas X, Y</b> los elementos verticales de otra planta (pilares, bajantes, montantes, arquetas y hueco de escalera) bloqueados para alinear plantas con precisión:</p>
+      title: `Clonar estructura y bajantes a «${esc(cur.name)}»`,
+      body: `<p class="muted" style="margin-top:0">Copia en las <b>mismas coordenadas X, Y exactas</b> el perímetro, hueco de escalera, pilares y bajantes de otra planta para que todas las plantas encajen al milímetro:</p>
         <label class="field" style="margin-bottom:12px"><span>Planta de origen</span>
-          <select id="refSrcPlan">${others.map((p) => `<option value="${p.id}">${esc((p.level ? p.level + ' · ' : '') + p.name)}</option>`).join('')}</select>
+          <select id="refSrcPlan">${others.map((p) => `<option value="${p.id}" ${p.id === defRef.id ? 'selected' : ''}>${esc((p.level ? p.level + ' · ' : '') + p.name)} (${(p.elements || []).length} elem.)</option>`).join('')}</select>
         </label>
         <div style="display:flex;flex-direction:column;gap:8px">
-          <label class="chk"><input type="checkbox" id="refCopyRisers" checked> Bajantes, montantes verticales y arquetas</label>
-          <label class="chk"><input type="checkbox" id="refCopyStruct" checked> Pilares y escaleras</label>
-          <label class="chk"><input type="checkbox" id="refCopyPerim"> Muros perimetrales (como referencia bloqueada)</label>
+          <label class="chk"><input type="checkbox" id="refCopyRisers" checked> Bajantes, montantes verticales y arquetas (BF, BP, MA, MV, PA)</label>
+          <label class="chk"><input type="checkbox" id="refCopyStruct" checked> Pilares y hueco de escalera</label>
+          <label class="chk"><input type="checkbox" id="refCopyPerim"> Muros existentes / perimetrales de esa planta</label>
+          <label class="chk"><input type="checkbox" id="refLockCopied" checked> Bloquear elementos copiados para no moverlos por accidente</label>
         </div>`,
-      foot: `<button class="btn" data-modal-close>Cancelar</button><button class="btn primary" id="refDoCopy">${icon('copy', 15)} Proyectar en esta planta</button>`,
+      foot: `<button class="btn" data-modal-close>Cancelar</button><button class="btn primary" id="refDoCopy">${icon('copy', 15)} Clonar en esta planta</button>`,
       onOpen(card) {
         $('#refDoCopy', card).addEventListener('click', () => {
           const src = S().plans.find((p) => p.id === $('#refSrcPlan', card).value);
@@ -4682,24 +5461,31 @@ Respeta exactamente la posición de muros, puertas, ventanas y muebles del plano
           const cRisers = $('#refCopyRisers', card).checked;
           const cStruct = $('#refCopyStruct', card).checked;
           const cWalls = $('#refCopyPerim', card).checked;
+          const lockIt = $('#refLockCopied', card).checked;
           const toCopy = src.elements.filter((e) => {
-            if (cRisers && e.type === 'sym' && (SYMBOLS[e.kind]?.riser || SYMBOLS[e.kind]?.manhole)) return true;
-            if (cRisers && e.type === 'furn' && e.kind === 'bajante') return true;
-            if (cStruct && e.type === 'furn' && (e.kind === 'pilar' || e.kind === 'escalera')) return true;
-            if (cWalls && e.type === 'wall' && e.status !== 'demoler') return true;
+            if (cRisers && e.type === 'sym' && (SYMBOLS[e.kind]?.riser || SYMBOLS[e.kind]?.manhole)) {
+              return !els().some((x) => x.type === 'sym' && x.kind === e.kind && Math.hypot(x.x - e.x, x.y - e.y) < 8);
+            }
+            if (cRisers && e.type === 'furn' && e.kind === 'bajante') {
+              return !els().some((x) => x.type === 'furn' && x.kind === 'bajante' && Math.hypot(x.x - e.x, x.y - e.y) < 8);
+            }
+            if (cStruct && e.type === 'furn' && (e.kind === 'pilar' || e.kind === 'escalera')) {
+              return !els().some((x) => x.type === 'furn' && x.kind === e.kind && Math.hypot(x.x - e.x, x.y - e.y) < 12);
+            }
+            if (cWalls && e.type === 'wall' && (!e.status || e.status === 'existente')) return true;
             return false;
           });
-          if (!toCopy.length) { toast('Esa planta aún no tiene pilares, bajantes ni elementos seleccionados', 'warn'); return; }
+          if (!toCopy.length) { toast('No hay elementos nuevos que clonar (o ya existen en esas coordenadas)', 'warn'); return; }
           pushUndo();
           toCopy.forEach((e) => {
             const c = clone(e);
             c.id = uid();
-            c.locked = true;
+            c.locked = lockIt;
             els().push(c);
           });
           commit();
           Modal.close();
-          toast(`Proyectados ${toCopy.length} elementos verticales desde «${src.name}» (bloqueados)`, 'success');
+          toast(`Clonados ${toCopy.length} elementos desde «${src.name}»`, 'success');
         });
       },
     });
@@ -4729,5 +5515,5 @@ Respeta exactamente la posición de muros, puertas, ventanas y muebles del plano
     return res;
   }
 
-  return { init, show, switchPlan, openReportModal, thumb, stats, roomNames, fmtLen, SYMBOLS, SYM_GROUPS, DUCT_KINDS, installationsTakeoff, refresh: () => { if (svg) { syncTop(); renderPanel(); requestRender(); } } };
+  return { init, show, switchPlan, openReportModal, startPinForDiary, toggleSwitch: toggleSwitchLive, thumb, stats, roomNames, fmtLen, SYMBOLS, SYM_GROUPS, DUCT_KINDS, installationsTakeoff, refresh: () => { if (svg) { syncTop(); renderPanel(); requestRender(); } } };
 })();

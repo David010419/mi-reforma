@@ -1108,6 +1108,13 @@ button.save-ind.warn .ic { color: var(--warning); }
   .toolbar select { flex: 1 1 45%; max-width: none; }
   .seg button span { display: none; }
 }
+[data-photo-pin="1"] { cursor: pointer; }
+@media (display-mode: standalone) {
+  .sidebar { padding-top: max(16px, env(safe-area-inset-top)); }
+  .mobile-bar { padding-top: max(8px, env(safe-area-inset-top)); height: auto; min-height: 52px; }
+  .plan-top { padding-top: max(6px, env(safe-area-inset-top)); }
+  .nav { padding-bottom: env(safe-area-inset-bottom); }
+}
 @media print {
   .sidebar, .mobile-bar, .plan-tools, .plan-top, .plan-panel, .plan-status, .plan-panel-fab, .plan-fab-bar { display: none !important; }
   .app { display: block; }

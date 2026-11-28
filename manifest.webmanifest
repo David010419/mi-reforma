@@ -1,16 +1,19 @@
 {
+  "id": "./",
   "name": "Mi Reforma · Gestor de obra",
   "short_name": "Mi Reforma",
-  "description": "Gestor integral de reforma: tareas, gastos, hipoteca autopromotor, planos con cotas y diario de obra.",
+  "description": "Gestor integral de reforma offline y sincronizado: planos 2D/3D, gremios, gastos, hipoteca autopromotor y diario de rozas.",
   "start_url": "./",
+  "scope": "./",
   "display": "standalone",
-  "background_color": "#f3f4f7",
+  "orientation": "any",
+  "background_color": "#0f172a",
   "theme_color": "#f97316",
   "lang": "es",
   "icons": [
     {
       "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%23f97316'/%3E%3Cpath d='M112 240 256 120l144 120v152H112z' fill='none' stroke='white' stroke-width='36' stroke-linejoin='round'/%3E%3Cpath d='M216 392V296h80v96' fill='none' stroke='white' stroke-width='36'/%3E%3C/svg%3E",
-      "sizes": "512x512",
+      "sizes": "192x192 512x512",
       "type": "image/svg+xml",
       "purpose": "any maskable"
     }
