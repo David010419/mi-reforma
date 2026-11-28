@@ -228,6 +228,7 @@ const Plan = (() => {
   let undoStack = [], redoStack = [], fitted = false, raf = 0, pinch = null;
   let compareId = null, compareOpacity = 0.35, calib = null, tapGesture = null, pencilHintShown = false;
   let linkSwitchId = null, pendingDiaryPinId = null;
+  let alignFloor = { active: false, twoPt: false, ptA: null, snapMatch: null, step: 1, moveBg: true };
   let multiSel = new Set(), multiMode = false;
   let quickState = { pt: null, chainIds: [], turnSign: 0, len: 350, angle: 0, roomName: '', roomW: 360, roomH: 300 };
   let sim2d = { doors: 0, windows: 0, shutters: 0, kitchen: 0, lights: false };
@@ -1202,6 +1203,7 @@ const Plan = (() => {
           <details class="dropdown right">
             <summary class="tgl" title="Más opciones del plano (calcar, comparar, rejilla, estilo)">${icon('settings', 15)}<span>Opciones</span></summary>
             <div class="dd-menu dd-opts">
+              <button data-pa="startAlignFloor">${icon('move', 15)} Alinear / cuadrar esta planta con otra…</button>
               <button data-pa="autoRooms">${icon('wand', 15)} Detectar estancias automáticamente</button>
               <button data-pa="squareWalls">${icon('ortho', 15)} Enderezar y escuadrar muros a 90°</button>
               <button data-pa="ghHistory">${icon('clock', 15)} Recuperar versión anterior (GitHub)…</button>
@@ -1290,21 +1292,22 @@ const Plan = (() => {
     const vp = $('#pViewPreset'); if (vp) vp.value = pui.viewPreset || 'todo';
     const bgB = $('#pBgBtn'); if (bgB) bgB.classList.toggle('on', !!cur.bgImage);
     const cmpB = $('#pCmpBtn'); if (cmpB) cmpB.classList.toggle('on', !!compareId);
-    const onB = $('#pOnionBtn'); if (onB) onB.classList.toggle('on', !!pui.onionOn);
+    const onB = $('#pOnionBtn'); if (onB) onB.classList.toggle('on', !!(pui.onionOn || alignFloor.active));
     const onM = $('#pOnionMenu');
     if (onM) {
       const others = S().plans.filter((p) => p.id !== cur.id);
       const activeRef = getOnionPlan(cur);
       onM.innerHTML = others.length ? `
         <label class="chk"><input type="checkbox" id="pOnionChk" ${pui.onionOn ? 'checked' : ''}> <b>Ver papel cebolla</b></label>
-        <label class="dd-row"><span>Planta</span><select id="pOnionSel">
+        <label class="dd-row"><span>Planta base</span><select id="pOnionSel">
           <option value="auto" ${(!pui.onionPlanId || pui.onionPlanId === 'auto') ? 'selected' : ''}>Auto (${esc(others[Math.max(0, S().plans.findIndex((p) => p.id === cur.id) - 1)]?.name || others[0].name)})</option>
           ${others.map((p) => `<option value="${p.id}" ${pui.onionPlanId === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}
         </select></label>
         <label class="dd-row"><span>Opacidad</span><input type="range" id="pOnionOp" min="0.1" max="0.75" step="0.05" value="${pui.onionOpacity ?? 0.34}" style="width:95px"></label>
         <label class="chk"><input type="checkbox" id="pOnionSnapChk" ${pui.onionSnap !== false ? 'checked' : ''}> Imantar a muros/bajantes</label>
-        ${activeRef ? `<div class="muted small" style="padding:2px 8px">Mostrando: <b>${esc(activeRef.name)}</b></div>` : ''}
+        ${activeRef ? `<div class="muted small" style="padding:2px 8px">Referencia abajo: <b>${esc(activeRef.name)}</b></div>` : ''}
         <div class="dd-sep"></div>
+        <button data-pa="startAlignFloor" style="font-weight:700;color:var(--accent)">${icon('move', 14)} ${alignFloor.active ? 'Salir de alinear planta' : 'Alinear / mover planta actual encima…'}</button>
         <button data-pa="copyRefsModal">${icon('copy', 14)} Clonar estructura / bajantes aquí…</button>
       ` : '<div class="muted small" style="padding:8px">Crea otra planta para usar el papel cebolla.</div>';
     }
@@ -1324,6 +1327,23 @@ const Plan = (() => {
   function updateSelBar() {
     const bar = $('#pSelBar');
     if (!bar) return;
+    if (alignFloor.active) {
+      const refP = getOnionPlan();
+      const twoMsg = alignFloor.twoPt
+        ? (!alignFloor.ptA ? '1/2: Toca esquina o bajante de ESTA planta' : `2/2: Toca la misma esquina en «${esc(refP ? refP.name : 'planta base')}»`)
+        : `Alineando «${esc(plan().name)}» (mueve todo, incl. bloqueados)`;
+      bar.innerHTML = `<span class="small" style="font-weight:700;padding:0 6px">${icon('move', 14)} ${twoMsg}</span>
+        <button class="btn sm ${alignFloor.twoPt ? 'primary' : ''}" data-pa="alignTwoPt" title="Toca una esquina de esta planta y luego su pareja en la planta inferior">${icon('pin', 14)} ${alignFloor.twoPt ? 'Cancelar 2 ptos' : 'Encajar 2 puntos'}</button>
+        <button class="btn sm" data-pa="alignSnapCorner" title="Superponer esquina superior-izquierda sobre la planta inferior">${icon('fit', 14)} Traer encima</button>
+        <button class="btn sm" data-pa="alignNudgeL" title="Mover izquierda (${alignFloor.step} cm)">${icon('arrowL', 14)}</button>
+        <button class="btn sm" data-pa="alignNudgeU" title="Mover arriba (${alignFloor.step} cm)">${icon('arrowU', 14)}</button>
+        <button class="btn sm" data-pa="alignNudgeD" title="Mover abajo (${alignFloor.step} cm)">${icon('arrowD', 14)}</button>
+        <button class="btn sm" data-pa="alignNudgeR" title="Mover derecha (${alignFloor.step} cm)">${icon('arrowR', 14)}</button>
+        <button class="btn sm" data-pa="alignRot90" title="Girar toda la planta 90°">${icon('rotate', 14)} 90°</button>
+        <button class="btn sm primary" data-pa="stopAlignFloor">${icon('check', 15)} Listo</button>`;
+      bar.classList.add('show');
+      return;
+    }
     if (linkSwitchId) {
       const sw = byId(linkSwitchId);
       if (!sw) { linkSwitchId = null; }
@@ -1617,6 +1637,33 @@ const Plan = (() => {
       : `<circle class="handle" data-handle="${h}" cx="${x}" cy="${y}" r="${px(hr)}" fill="#fff" stroke="${sc}" stroke-width="${px(2.5)}"/>`;
     const label = (x, y, txt, ang = 0) => `<g transform="translate(${x} ${y}) rotate(${readable(ang)})" pointer-events="none"><rect x="${-px(txt.length * 3.6 + 8)}" y="${-px(10)}" width="${px(txt.length * 7.2 + 16)}" height="${px(20)}" rx="${px(6)}" fill="${sc}"/><text text-anchor="middle" dominant-baseline="central" font-size="${px(11.5)}" font-weight="700" fill="#fff">${esc(txt)}</text></g>`;
     const el = sel && byId(sel);
+    if (alignFloor.active) {
+      const ab = bbox(els());
+      if (ab) {
+        o += `<rect x="${ab.x1 - px(8)}" y="${ab.y1 - px(8)}" width="${ab.x2 - ab.x1 + px(16)}" height="${ab.y2 - ab.y1 + px(16)}" rx="${px(8)}" fill="${sc}" fill-opacity=".04" stroke="${sc}" stroke-width="${px(2.2)}" stroke-dasharray="${px(8)} ${px(5)}" pointer-events="none"/>`;
+        o += label((ab.x1 + ab.x2) / 2, ab.y1 - px(20), `Mover conjunto «${plan().name}» (arrastra para cuadrar)`);
+      }
+      if (alignFloor.snapMatch) {
+        const sm = alignFloor.snapMatch;
+        o += `<circle cx="${sm.x}" cy="${sm.y}" r="${px(13)}" fill="#10b981" fill-opacity=".2" stroke="#10b981" stroke-width="${px(2.5)}" pointer-events="none"/>`;
+        o += `<line x1="${sm.x - px(18)}" y1="${sm.y}" x2="${sm.x + px(18)}" y2="${sm.y}" stroke="#10b981" stroke-width="${px(2)}" pointer-events="none"/>`;
+        o += `<line x1="${sm.x}" y1="${sm.y - px(18)}" x2="${sm.x}" y2="${sm.y + px(18)}" stroke="#10b981" stroke-width="${px(2)}" pointer-events="none"/>`;
+        o += label(sm.x, sm.y - px(22), 'Esquina encajada');
+      }
+      if (alignFloor.twoPt && alignFloor.ptA) {
+        const pa = alignFloor.ptA;
+        o += `<circle cx="${pa.x}" cy="${pa.y}" r="${px(9)}" fill="#f97316" fill-opacity=".28" stroke="#f97316" stroke-width="${px(2.5)}" pointer-events="none"/>`;
+        if (cursor) {
+          const refP = getOnionPlan();
+          const qb = refP ? snapToPlanAnchors(cursor, refP.elements) : cursor;
+          o += `<line x1="${pa.x}" y1="${pa.y}" x2="${qb.x}" y2="${qb.y}" stroke="#10b981" stroke-width="${px(2.2)}" stroke-dasharray="${px(6)} ${px(4)}" pointer-events="none"/>`;
+          o += `<circle cx="${qb.x}" cy="${qb.y}" r="${px(8)}" fill="none" stroke="#10b981" stroke-width="${px(2.4)}" pointer-events="none"/>`;
+        }
+      } else if (alignFloor.twoPt && cursor) {
+        const qa = snapToPlanAnchors(cursor, els());
+        o += `<circle cx="${qa.x}" cy="${qa.y}" r="${px(8)}" fill="none" stroke="#f97316" stroke-width="${px(2.4)}" pointer-events="none"/>`;
+      }
+    }
     // Resaltado de multiselección y recuadro de marquesina
     if (multiSel.size > 0) {
       multiSel.forEach((mid) => {
@@ -2465,6 +2512,37 @@ const Plan = (() => {
       requestRender(); return;
     }
     if (e.button === 1 || tool === 'pan' || spaceDown) { startPan(e); return; }
+    if (alignFloor.active) {
+      if (alignFloor.twoPt) {
+        if (!alignFloor.ptA) {
+          alignFloor.ptA = snapToPlanAnchors(p, els());
+          updateSelBar(); renderPanel(); requestRender();
+          toast('Punto 1 fijado. Ahora toca el punto equivalente en la planta cebolla inferior.', 'info');
+        } else {
+          const refP = getOnionPlan();
+          const ptB = refP ? snapToPlanAnchors(p, refP.elements) : { x: r1(p.x), y: r1(p.y) };
+          const dx = r1(ptB.x - alignFloor.ptA.x), dy = r1(ptB.y - alignFloor.ptA.y);
+          alignFloor.twoPt = false;
+          alignFloor.ptA = null;
+          translateWholePlan(dx, dy);
+          updateSelBar(); renderPanel();
+          toast(`Planta encajada exactamente (Δx ${fmtLenU(dx)}, Δy ${fmtLenU(dy)})`, 'success');
+        }
+        return;
+      }
+      const refP = getOnionPlan();
+      drag = {
+        mode: 'alignFloor',
+        start: p,
+        snapshot: JSON.stringify(els()),
+        origEls: clone(els()),
+        origBg: plan().bgImage ? clone(plan().bgImage) : null,
+        curAnchors: getPlanAnchors(els()),
+        refAnchors: refP ? getPlanAnchors(refP.elements) : [],
+        pushed: false,
+      };
+      return;
+    }
     const dimHit = e.target.closest('[data-wall-dim]');
     if (dimHit && !draft && !placing) {
       const dw = byId(dimHit.dataset.wallDim);
@@ -2696,6 +2774,7 @@ const Plan = (() => {
     const p = toWorld(e); cursor = p;
     $('#psCoords').textContent = `X ${fmtLen(p.x)} · Y ${fmtLen(p.y)} ${S().settings.units === 'm' ? 'm' : S().settings.units}`;
     if (drag) { dragMove(e, p); requestRender(); return; }
+    if (alignFloor.active && alignFloor.twoPt) { requestRender(); return; }
     snapInd = null; hoverOpen = null;
     if (['wall', 'wallrect', 'room', 'poly', 'dim', 'measure', 'text', 'furn'].includes(tool)) { const q = snap(p); if (q.snapped) snapInd = q; }
     if (tool === 'door' || tool === 'window') hoverOpen = findWallNear(p);
@@ -2705,6 +2784,31 @@ const Plan = (() => {
   function dragMove(e, p) {
     if (drag.mode === 'pan') { view.x = drag.vx + e.clientX - drag.sx; view.y = drag.vy + e.clientY - drag.sy; return; }
     if (drag.mode === 'marquee') { drag.cur = p; return; }
+    if (drag.mode === 'alignFloor') {
+      let dx = p.x - drag.start.x, dy = p.y - drag.start.y;
+      if (!drag.pushed) {
+        if (Math.hypot(dx, dy) * view.s < 2.5) return;
+        pushUndo(drag.snapshot);
+        drag.pushed = true;
+      }
+      alignFloor.snapMatch = null;
+      if (pui.snap && !e.shiftKey && drag.refAnchors.length && drag.curAnchors.length) {
+        const hit = findBestFloorSnap(dx, dy, drag.curAnchors, drag.refAnchors);
+        if (hit) {
+          dx = hit.dx;
+          dy = hit.dy;
+          alignFloor.snapMatch = hit.match;
+        } else if (pui.grid) {
+          dx = Math.round(dx / pui.grid) * pui.grid;
+          dy = Math.round(dy / pui.grid) * pui.grid;
+        }
+      } else if (pui.snap && pui.grid && !e.shiftKey) {
+        dx = Math.round(dx / pui.grid) * pui.grid;
+        dy = Math.round(dy / pui.grid) * pui.grid;
+      }
+      applyWholePlanOffset(els(), drag.origEls, dx, dy, drag.origBg);
+      return;
+    }
     if (drag.mode === 'multiMove') {
       const g = pui.snap ? pui.grid : 0;
       let dx = p.x - drag.start.x, dy = p.y - drag.start.y;
@@ -2853,6 +2957,12 @@ const Plan = (() => {
         renderPanel(); updateSelBar();
       }
       requestRender(); return;
+    }
+    if (d.mode === 'alignFloor') {
+      alignFloor.snapMatch = null;
+      if (d.pushed) commit();
+      else requestRender();
+      return;
     }
     if (d.mode === 'multiMove' && d.pushed) { commit(); return; }
     if (d.mode === 'rect') finishRect(draft ? draft.type : tool);
@@ -3278,8 +3388,9 @@ const Plan = (() => {
   function renderPanel() {
     if (!panel) return;
     const el = sel && byId(sel);
-    let h = `<div class="panel-mobile-head"><span>${multiSel.size > 1 ? `Multiselección (${multiSel.size})` : el ? 'Propiedades' : tool === 'quick' ? 'Construcción rápida' : tool === 'furn' ? 'Mobiliario y cocina' : tool === 'sym' ? 'Instalaciones' : 'Resumen del plano'}</span><button class="icon-btn sm" data-a="closePanel" title="Cerrar panel">${icon('x', 18)}</button></div>`;
-    if (multiSel.size > 1) h += multiProps();
+    let h = `<div class="panel-mobile-head"><span>${alignFloor.active ? 'Alinear planta' : multiSel.size > 1 ? `Multiselección (${multiSel.size})` : el ? 'Propiedades' : tool === 'quick' ? 'Construcción rápida' : tool === 'furn' ? 'Mobiliario y cocina' : tool === 'sym' ? 'Instalaciones' : 'Resumen del plano'}</span><button class="icon-btn sm" data-a="closePanel" title="Cerrar panel">${icon('x', 18)}</button></div>`;
+    if (alignFloor.active) h += alignFloorPanel();
+    else if (multiSel.size > 1) h += multiProps();
     else if (el) h += propsFor(el);
     else if (tool === 'quick') h += quickToolOpts() + summary();
     else if (tool === 'furn') h += furnLibrary();
@@ -3795,6 +3906,21 @@ const Plan = (() => {
         case 'walk3d': openRender3DModal(false, { startWalk: true }); break;
         case 'render3d': openRender3DModal(false); break;
         case 'stopLinkSwitch': linkSwitchId = null; updateSelBar(); renderPanel(); requestRender(); break;
+        case 'startAlignFloor': if (alignFloor.active) stopAlignFloor(); else startAlignFloor(); break;
+        case 'stopAlignFloor': stopAlignFloor(); break;
+        case 'alignTwoPt':
+          alignFloor.twoPt = !alignFloor.twoPt;
+          alignFloor.ptA = null;
+          updateSelBar(); renderPanel(); requestRender();
+          if (alignFloor.twoPt) toast('Paso 1/2: Toca una esquina, escalera o bajante de ESTA planta', 'info');
+          break;
+        case 'alignSnapCorner': alignSnapBbox('corner'); break;
+        case 'alignSnapCenter': alignSnapBbox('center'); break;
+        case 'alignRot90': rotateWholePlan90(); break;
+        case 'alignNudgeL': translateWholePlan(-(alignFloor.step || 1), 0); break;
+        case 'alignNudgeR': translateWholePlan(alignFloor.step || 1, 0); break;
+        case 'alignNudgeU': translateWholePlan(0, -(alignFloor.step || 1)); break;
+        case 'alignNudgeD': translateWholePlan(0, alignFloor.step || 1); break;
         case 'delPlan': {
           if (!confirm(`¿Eliminar el plano «${plan().name}» y todo su contenido?`)) break;
           Store._explicitPlanWipe = true;
@@ -4049,6 +4175,8 @@ const Plan = (() => {
     });
     panel.addEventListener('change', (e) => {
       const t = e.target;
+      if (t.id === 'afRefSel') { pui.onionPlanId = t.value; pui.onionOn = true; savePui(); syncTop(); renderPanel(); fitBothPlans(); return; }
+      if (t.id === 'afMoveBg') { alignFloor.moveBg = t.checked; return; }
       if (t.dataset.pl) { plan()[t.dataset.pl] = t.value; Store.save(); syncTop(); renderPanel(); return; }
       if (t.dataset.wo) { pui[t.dataset.wo] = t.dataset.wo === 'wallThick' ? Math.max(1, num(t.value, 15)) : t.value; savePui(); requestRender(); setTimeout(renderPanelKeepFocus, 0); return; }
       if (t.dataset.do) {
@@ -4096,6 +4224,19 @@ const Plan = (() => {
         case 'flipWallSide': if (el && el.type === 'wall') { pushUndo(); const wm = wallMetrics(el, els()); el.intSide = -(wm.intSide || 1); el.intSideManual = true; commit(); } break;
         case 'goQuickTool': setTool('quick'); break;
         case 'autoRooms': autoDetectRooms(); break;
+        case 'startAlignFloor': startAlignFloor(); break;
+        case 'stopAlignFloor': stopAlignFloor(); break;
+        case 'alignStep': alignFloor.step = num(b.dataset.v, 1); updateSelBar(); renderPanel(); break;
+        case 'alignTwoPt':
+          alignFloor.twoPt = !alignFloor.twoPt;
+          alignFloor.ptA = null;
+          updateSelBar(); renderPanel(); requestRender();
+          if (alignFloor.twoPt) toast('Paso 1/2: Toca una esquina, escalera o bajante de ESTA planta', 'info');
+          break;
+        case 'alignSnapCorner': alignSnapBbox('corner'); break;
+        case 'alignSnapCenter': alignSnapBbox('center'); break;
+        case 'alignRot90': rotateWholePlan90(); break;
+        case 'alignNudge': translateWholePlan(num(b.dataset.dx, 0) * (alignFloor.step || 1), num(b.dataset.dy, 0) * (alignFloor.step || 1)); break;
         case 'squareWalls': squarePlanWalls(); break;
         case 'startLinkSwitch':
           if (el && el.type === 'sym') {
@@ -4270,14 +4411,25 @@ const Plan = (() => {
       }
       if (k === 'Enter' && draft && draft.type === 'poly') { closePoly(); return; }
       if (k === 'Escape') {
+        if (alignFloor.active) {
+          if (alignFloor.twoPt) { alignFloor.twoPt = false; alignFloor.ptA = null; updateSelBar(); renderPanel(); requestRender(); return; }
+          stopAlignFloor();
+          return;
+        }
         if (draft) draft = null;
         else if (placing) { placing = null; renderPanel(); }
         else if (sel) { sel = null; renderPanel(); }
         else if (tool !== 'select') setTool('select');
         requestRender(); return;
       }
-      if (k === 'Delete' || k === 'Backspace') { if (sel) { e.preventDefault(); deleteSel(); } return; }
+      if (k === 'Delete' || k === 'Backspace') { if (sel && !alignFloor.active) { e.preventDefault(); deleteSel(); } return; }
       if (k === ' ') { spaceDown = true; svg.classList.add('space'); e.preventDefault(); return; }
+      if (k.startsWith('Arrow') && alignFloor.active) {
+        e.preventDefault();
+        const st = e.altKey ? 0.5 : e.shiftKey ? 10 : (alignFloor.step || 1);
+        translateWholePlan(k === 'ArrowLeft' ? -st : k === 'ArrowRight' ? st : 0, k === 'ArrowUp' ? -st : k === 'ArrowDown' ? st : 0);
+        return;
+      }
       if (k.startsWith('Arrow') && sel) {
         e.preventDefault();
         const st = (pui.grid || 1) * (e.shiftKey ? 10 : 1);
@@ -5277,7 +5429,213 @@ Respeta exactamente la posición de muros, puertas, ventanas y muebles del plano
     });
   }
 
+  function getPlanAnchors(list = []) {
+    const pts = [];
+    const add = (x, y) => {
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+      if (!pts.some((p) => Math.hypot(p.x - x, p.y - y) < 0.6)) pts.push({ x: r1(x), y: r1(y) });
+    };
+    // Priorizar bajantes, pilares y escaleras primero (elementos estructurales verticales entre plantas)
+    list.forEach((e) => {
+      if (e.type === 'sym' && (SYMBOLS[e.kind]?.riser || SYMBOLS[e.kind]?.manhole)) add(e.x, e.y);
+      else if (e.type === 'furn' && (e.kind === 'bajante' || e.kind === 'pilar' || e.kind === 'escalera')) {
+        add(e.x, e.y);
+        const hw = (e.w || 40) / 2, hh = (e.h || 40) / 2, a = e.angle || 0;
+        [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]].forEach(([lx, ly]) => {
+          const rp = rotPt(lx, ly, a);
+          add(e.x + rp.x, e.y + rp.y);
+        });
+      }
+    });
+    list.forEach((e) => {
+      if (pts.length >= 260) return;
+      if (e.type === 'wall' && e.status !== 'demoler') { add(e.x1, e.y1); add(e.x2, e.y2); }
+    });
+    return pts;
+  }
+
+  function snapToPlanAnchors(pt, list = []) {
+    const anchors = getPlanAnchors(list);
+    let best = null, bd = 26 / view.s;
+    anchors.forEach((a) => {
+      const d = Math.hypot(pt.x - a.x, pt.y - a.y);
+      if (d < bd) { bd = d; best = { x: a.x, y: a.y }; }
+    });
+    return best || { x: r1(pt.x), y: r1(pt.y) };
+  }
+
+  function findBestFloorSnap(dxRaw, dyRaw, curAnchors, refAnchors) {
+    let best = null, bd = 15 / view.s;
+    for (let i = 0; i < curAnchors.length; i++) {
+      const a = curAnchors[i];
+      const tx = a.x + dxRaw, ty = a.y + dyRaw;
+      for (let j = 0; j < refAnchors.length; j++) {
+        const b = refAnchors[j];
+        const d = Math.hypot(tx - b.x, ty - b.y);
+        if (d < bd) {
+          bd = d;
+          best = { dx: r1(b.x - a.x), dy: r1(b.y - a.y), match: { x: b.x, y: b.y } };
+        }
+      }
+    }
+    return best;
+  }
+
+  function applyWholePlanOffset(targetList, origList, dx, dy, origBg = null) {
+    const mapOrig = new Map(origList.map((x) => [x.id, x]));
+    targetList.forEach((el) => {
+      const o = mapOrig.get(el.id);
+      if (!o) return;
+      if (el.type === 'wall' || el.type === 'dim' || el.type === 'duct') {
+        el.x1 = r1(o.x1 + dx); el.y1 = r1(o.y1 + dy);
+        el.x2 = r1(o.x2 + dx); el.y2 = r1(o.y2 + dy);
+      } else if (el.type === 'room' || el.type === 'sketch') {
+        el.points = (o.points || []).map(([x, y]) => [r1(x + dx), r1(y + dy)]);
+      } else if (el.type !== 'door' && el.type !== 'window' && o.x !== undefined && o.y !== undefined) {
+        el.x = r1(o.x + dx);
+        el.y = r1(o.y + dy);
+      }
+    });
+    if (alignFloor.moveBg && plan().bgImage && origBg) {
+      plan().bgImage.x = r1((origBg.x || 0) + dx);
+      plan().bgImage.y = r1((origBg.y || 0) + dy);
+    }
+  }
+
+  function translateWholePlan(dx, dy) {
+    if (!els().length && !plan().bgImage) return;
+    if (Math.abs(dx) < 0.01 && Math.abs(dy) < 0.01) return;
+    pushUndo();
+    const origEls = clone(els());
+    const origBg = plan().bgImage ? clone(plan().bgImage) : null;
+    applyWholePlanOffset(els(), origEls, dx, dy, origBg);
+    commit();
+  }
+
+  function rotateWholePlan90() {
+    const b = bbox(els());
+    if (!b) return;
+    pushUndo();
+    const cx = r1((b.x1 + b.x2) / 2), cy = r1((b.y1 + b.y2) / 2);
+    const rotXY = (x, y) => [r1(cx - (y - cy)), r1(cy + (x - cx))];
+    els().forEach((el) => {
+      if (el.type === 'wall' || el.type === 'dim' || el.type === 'duct') {
+        [el.x1, el.y1] = rotXY(el.x1, el.y1);
+        [el.x2, el.y2] = rotXY(el.x2, el.y2);
+      } else if (el.type === 'room' || el.type === 'sketch') {
+        el.points = (el.points || []).map(([x, y]) => rotXY(x, y));
+      } else if (el.type !== 'door' && el.type !== 'window' && el.x !== undefined && el.y !== undefined) {
+        [el.x, el.y] = rotXY(el.x, el.y);
+        if (el.type === 'furn' || el.type === 'sym') el.angle = (((el.angle || 0) + 90) % 360);
+        if (el.type === 'pin' && el.camAngle !== undefined) el.camAngle = (((el.camAngle || 0) + 90) % 360);
+      }
+    });
+    commit();
+    toast('Planta completa girada 90° (incluidos elementos bloqueados)', 'success');
+  }
+
+  function alignSnapBbox(mode = 'corner') {
+    const refP = getOnionPlan();
+    if (!refP || !(refP.elements || []).length) { toast('Selecciona primero una planta con elementos en Papel cebolla', 'warn'); return; }
+    const wallsCur = els().filter((e) => e.type === 'wall' && e.status !== 'demoler');
+    const wallsRef = refP.elements.filter((e) => e.type === 'wall' && e.status !== 'demoler');
+    const bCur = bbox(wallsCur.length ? wallsCur : els());
+    const bRef = bbox(wallsRef.length ? wallsRef : refP.elements);
+    if (!bCur || !bRef) { toast('Esta planta aún no tiene elementos que alinear', 'warn'); return; }
+    const dx = mode === 'center'
+      ? r1(((bRef.x1 + bRef.x2) / 2) - ((bCur.x1 + bCur.x2) / 2))
+      : r1(bRef.x1 - bCur.x1);
+    const dy = mode === 'center'
+      ? r1(((bRef.y1 + bRef.y2) / 2) - ((bCur.y1 + bCur.y2) / 2))
+      : r1(bRef.y1 - bCur.y1);
+    translateWholePlan(dx, dy);
+    fitBothPlans();
+    toast(mode === 'center' ? `Centros superpuestos con «${esc(refP.name)}»` : `Esquina superior-izquierda alineada con «${esc(refP.name)}»`, 'success');
+  }
+
+  function fitBothPlans() {
+    if (!svg) return;
+    const r = svg.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    const refP = getOnionPlan();
+    const combined = [...els(), ...(refP ? refP.elements || [] : [])];
+    const b = bbox(combined);
+    if (!b) return;
+    const pad = 75, bw = Math.max(b.x2 - b.x1, 80), bh = Math.max(b.y2 - b.y1, 80);
+    view.s = clamp(Math.min((r.width - pad * 2) / bw, (r.height - pad * 2) / bh), MIN_S, MAX_S);
+    view.x = r.width / 2 - (b.x1 + bw / 2) * view.s;
+    view.y = r.height / 2 - (b.y1 + bh / 2) * view.s;
+    requestRender();
+  }
+
+  function startAlignFloor() {
+    const others = S().plans.filter((p) => p.id !== plan().id);
+    if (!others.length) { toast('Crea al menos otra planta para poder alinearlas entre sí', 'warn'); return; }
+    if (inline3d.active) toggleInline3D();
+    pui.onionOn = true;
+    savePui();
+    sel = null; multiSel.clear(); draft = null; placing = null; linkSwitchId = null;
+    setTool('select', true);
+    alignFloor.active = true;
+    alignFloor.twoPt = false;
+    alignFloor.ptA = null;
+    alignFloor.snapMatch = null;
+    syncTop();
+    renderPanel();
+    updateSelBar();
+    fitBothPlans();
+    const refP = getOnionPlan();
+    toast(`Modo Alinear activo: arrastra toda «${esc(plan().name)}» sobre «${esc(refP ? refP.name : 'planta base')}» (se mueven también los bloqueados)`, 'info');
+  }
+
+  function stopAlignFloor() {
+    alignFloor.active = false;
+    alignFloor.twoPt = false;
+    alignFloor.ptA = null;
+    alignFloor.snapMatch = null;
+    syncTop();
+    renderPanel();
+    updateSelBar();
+    requestRender();
+    toast('Posición de la planta fijada', 'success');
+  }
+
+  function alignFloorPanel() {
+    const cur = plan();
+    const others = S().plans.filter((p) => p.id !== cur.id);
+    const refP = getOnionPlan(cur);
+    return `<div class="psec">
+      <h4>${icon('move', 16)} Alinear planta completa</h4>
+      <p class="phint">${icon('hint', 14)} En este modo se mueve <b>toda la planta «${esc(cur.name)}» en bloque</b> (incluidos muros, escaleras o pilares bloqueados) sin alterar ninguna medida interior.</p>
+      <label class="pf full"><span>Planta cebolla de referencia (fija abajo)</span>
+        <select id="afRefSel">
+          <option value="auto" ${(!pui.onionPlanId || pui.onionPlanId === 'auto') ? 'selected' : ''}>Automática (${esc(refP ? refP.name : '')})</option>
+          ${others.map((p) => `<option value="${p.id}" ${pui.onionPlanId === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}
+        </select>
+      </label>
+      <div class="btn-col" style="margin-top:8px">
+        <button type="button" class="btn sm ${alignFloor.twoPt ? 'primary' : ''}" data-a="alignTwoPt">${icon('pin', 14)} ${alignFloor.twoPt ? 'Cancelar encaje 2 puntos' : 'Encajar esquina con esquina (2 toques)'}</button>
+        <button type="button" class="btn sm" data-a="alignSnapCorner">${icon('fit', 14)} Traer encima (esquina sup-izq.)</button>
+        <button type="button" class="btn sm" data-a="alignSnapCenter">${icon('layers', 14)} Superponer centros de ambas plantas</button>
+        <button type="button" class="btn sm" data-a="alignRot90">${icon('rotate', 14)} Girar toda la planta 90°</button>
+      </div>
+    </div>
+    <div class="psec">
+      <h4>${icon('ruler', 16)} Ajuste fino milimétrico</h4>
+      <div class="chips">${[0.5, 1, 5, 10, 50].map((st) => `<button type="button" class="chip ${(alignFloor.step || 1) === st ? 'on' : ''}" data-a="alignStep" data-v="${st}">${st} cm</button>`).join('')}</div>
+      <div class="qb-compass" style="margin-top:8px">
+        <button type="button" class="btn sm" data-a="alignNudge" data-dx="0" data-dy="-1">${icon('arrowU', 15)} Arriba</button>
+        <button type="button" class="btn sm" data-a="alignNudge" data-dx="-1" data-dy="0">${icon('arrowL', 15)} Izq.</button>
+        <button type="button" class="btn sm" data-a="alignNudge" data-dx="1" data-dy="0">${icon('arrowR', 15)} Der.</button>
+        <button type="button" class="btn sm" data-a="alignNudge" data-dx="0" data-dy="1">${icon('arrowD', 15)} Abajo</button>
+      </div>
+      ${cur.bgImage ? `<label class="chk" style="margin-top:8px"><input type="checkbox" id="afMoveBg" ${alignFloor.moveBg !== false ? 'checked' : ''}> Mover también imagen de calco de fondo</label>` : ''}
+      <button type="button" class="btn primary" data-a="stopAlignFloor" style="width:100%;margin-top:10px">${icon('check', 15)} Terminar y fijar alineación</button>
+    </div>`;
+  }
+
   function switchPlan(id, persistRemote = false) {
+    alignFloor.active = false; alignFloor.twoPt = false; alignFloor.ptA = null; alignFloor.snapMatch = null;
     S().activePlan = id; sel = null; draft = null; undoStack = []; redoStack = [];
     // Cambiar de planta al consultar en móvil/iPad solo guarda preferencia local sin machacar GitHub
     if (persistRemote) Store.save(); else Store.saveLocalOnly();

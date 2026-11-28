@@ -1,21 +1,21 @@
 'use strict';
-const CACHE_NAME = 'mi-reforma-shell-v12';
-const DATA_CACHE = 'mi-reforma-data-v12';
+const CACHE_NAME = 'mi-reforma-shell-v13';
+const DATA_CACHE = 'mi-reforma-data-v13';
 
 const APP_SHELL = [
   './',
   './index.html',
   './manifest.webmanifest',
-  './css/styles.css?v=12',
-  './js/vendor/three.min.js?v=12',
-  './js/core.js?v=12',
-  './js/tasks.js?v=12',
-  './js/expenses.js?v=12',
-  './js/plan3d.js?v=12',
-  './js/plan.js?v=12',
-  './js/obra.js?v=12',
-  './js/dashboard.js?v=12',
-  './js/app.js?v=12',
+  './css/styles.css?v=13',
+  './js/vendor/three.min.js?v=13',
+  './js/core.js?v=13',
+  './js/tasks.js?v=13',
+  './js/expenses.js?v=13',
+  './js/plan3d.js?v=13',
+  './js/plan.js?v=13',
+  './js/obra.js?v=13',
+  './js/dashboard.js?v=13',
+  './js/app.js?v=13',
 ];
 
 self.addEventListener('install', (event) => {
