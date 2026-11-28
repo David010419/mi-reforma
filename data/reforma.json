@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1795884911659,
+  "updatedAt": 1795907692011,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -1537,7 +1537,7 @@
           "type": "wall",
           "x1": 129,
           "y1": 738,
-          "x2": 490,
+          "x2": 480,
           "y2": 738,
           "thick": 15,
           "status": "existente",
@@ -1547,9 +1547,9 @@
         {
           "id": "mwzbx74wgdwb36",
           "type": "wall",
-          "x1": 490,
+          "x1": 480,
           "y1": 738,
-          "x2": 490,
+          "x2": 480,
           "y2": 193,
           "thick": 15,
           "status": "existente",
@@ -1559,7 +1559,7 @@
         {
           "id": "mwzby2izkp1v6f",
           "type": "wall",
-          "x1": 490,
+          "x1": 480,
           "y1": 193,
           "x2": 285,
           "y2": 193,
@@ -1994,6 +1994,36 @@
           "kind": "abatible",
           "note": "",
           "side": 1
+        },
+        {
+          "id": "mx112gfkm2lafl",
+          "type": "sym",
+          "kind": "tiraLed",
+          "x": 490,
+          "y": 290,
+          "angle": 0,
+          "height": 255,
+          "note": ""
+        },
+        {
+          "id": "mx112h1uqmbihy",
+          "type": "sym",
+          "kind": "tiraLed",
+          "x": 625,
+          "y": 193,
+          "angle": 0,
+          "height": 255,
+          "note": ""
+        },
+        {
+          "id": "mx112i4ou66eu6",
+          "type": "sym",
+          "kind": "tiraLed",
+          "x": 490,
+          "y": 290,
+          "angle": 0,
+          "height": 255,
+          "note": ""
         }
       ],
       "bgImage": null
