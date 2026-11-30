@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796072786065,
+  "updatedAt": 1796072788735,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -2076,17 +2076,6 @@
           "sill": 50,
           "kind": "corredera",
           "note": ""
-        },
-        {
-          "id": "mx3rcul1254bfd",
-          "type": "furn",
-          "kind": "sofaL",
-          "name": "Sofá chaise longue",
-          "w": 270,
-          "h": 165,
-          "x": 13.5,
-          "y": 855.4,
-          "angle": 0
         }
       ],
       "bgImage": null
