@@ -2064,6 +2064,17 @@
           "kind": "abatible",
           "note": "",
           "side": 1
+        },
+        {
+          "id": "mx3r9ms26sgylx",
+          "type": "window",
+          "wallId": "mwzbwixzrckmxk",
+          "t": 0.48476454293628807,
+          "width": 120,
+          "height": 120,
+          "sill": 90,
+          "kind": "corredera",
+          "note": ""
         }
       ],
       "bgImage": null
