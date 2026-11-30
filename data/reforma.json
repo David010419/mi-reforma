@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796071825071,
+  "updatedAt": 1796071834308,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -64,12 +64,17 @@
           "id": "mx3qshjihhc9rd",
           "text": "Fontanería multicapa y desagues lavabo",
           "done": false
+        },
+        {
+          "id": "mx3qsoo0rbrxty",
+          "text": "Alicatado y suelo",
+          "done": false
         }
       ],
       "comments": [],
       "links": [],
       "created": 1795735186578,
-      "updated": 1796071824846
+      "updated": 1796071834080
     },
     {
       "id": "mwy6b6ciar1znv",
