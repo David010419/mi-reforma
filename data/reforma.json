@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796074726047,
+  "updatedAt": 1796074733892,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -2515,6 +2515,20 @@
           "z0": 115,
           "x": 485,
           "y": 125,
+          "angle": 0,
+          "note": ""
+        },
+        {
+          "id": "mx3siu07momq4h",
+          "type": "furn",
+          "kind": "columnaDucha",
+          "name": "Columna de ducha",
+          "w": 30,
+          "h": 35,
+          "h3d": 215,
+          "z0": 0,
+          "x": 445,
+          "y": 167.4,
           "angle": 0,
           "note": ""
         }
