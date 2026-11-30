@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796073027249,
+  "updatedAt": 1796073031967,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -2157,7 +2157,7 @@
           "name": "Silla",
           "w": 45,
           "h": 45,
-          "h3d": 0,
+          "h3d": 70,
           "z0": 0,
           "x": 274,
           "y": 695,
