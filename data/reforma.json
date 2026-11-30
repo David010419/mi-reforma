@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796074492163,
+  "updatedAt": 1796074503180,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -2408,7 +2408,7 @@
           "type": "sym",
           "kind": "tiraLed",
           "x": 475,
-          "y": 515,
+          "y": 510,
           "angle": 90,
           "height": 255,
           "note": "",
