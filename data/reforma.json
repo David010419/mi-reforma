@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796074692352,
+  "updatedAt": 1796074694920,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -2481,7 +2481,7 @@
           "type": "furn",
           "kind": "mamparaCorredera",
           "name": "Mampara corredera",
-          "w": 120,
+          "w": 100,
           "h": 8,
           "h3d": 200,
           "z0": 0,
