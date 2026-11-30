@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796072918218,
+  "updatedAt": 1796072937015,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -2107,6 +2107,48 @@
           "note": "",
           "frontColor": "#ffffff",
           "texture": "marmol"
+        },
+        {
+          "id": "mx3rgai9onz2ge",
+          "type": "furn",
+          "kind": "silla",
+          "name": "Silla",
+          "w": 45,
+          "h": 45,
+          "h3d": 0,
+          "z0": 0,
+          "x": 270,
+          "y": 590,
+          "angle": 0,
+          "note": ""
+        },
+        {
+          "id": "mx3rgbiy22cko6",
+          "type": "furn",
+          "kind": "silla",
+          "name": "Silla",
+          "w": 45,
+          "h": 45,
+          "h3d": 0,
+          "z0": 0,
+          "x": 345,
+          "y": 590,
+          "angle": 0,
+          "note": ""
+        },
+        {
+          "id": "mx3rgd08vtd0u2",
+          "type": "furn",
+          "kind": "silla",
+          "name": "Silla",
+          "w": 45,
+          "h": 45,
+          "h3d": 0,
+          "z0": 0,
+          "x": 425,
+          "y": 685,
+          "angle": 0,
+          "note": ""
         }
       ],
       "bgImage": null
