@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796072991144,
+  "updatedAt": 1796073007630,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -2099,7 +2099,7 @@
           "name": "Mesa redonda",
           "w": 180,
           "h": 110,
-          "h3d": 0,
+          "h3d": 54,
           "z0": 0,
           "x": 315,
           "y": 643.7,
