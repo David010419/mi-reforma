@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796071863277,
+  "updatedAt": 1796071865853,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -84,12 +84,17 @@
           "id": "mx3qtb0pal6mr9",
           "text": "Ilumianción",
           "done": false
+        },
+        {
+          "id": "mx3qtd0ckhma3o",
+          "text": "Puerta",
+          "done": false
         }
       ],
       "comments": [],
       "links": [],
       "created": 1795735186578,
-      "updated": 1796071863049
+      "updated": 1796071865628
     },
     {
       "id": "mwy6b6ciar1znv",
