@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796071845030,
+  "updatedAt": 1796071853931,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -74,12 +74,17 @@
           "id": "mx3qswxswcpdkd",
           "text": "Anclar WC",
           "done": false
+        },
+        {
+          "id": "mx3qt3t4b74f73",
+          "text": "Elegir lavabo sencillo y espejo",
+          "done": false
         }
       ],
       "comments": [],
       "links": [],
       "created": 1795735186578,
-      "updated": 1796071844800
+      "updated": 1796071853704
     },
     {
       "id": "mwy6b6ciar1znv",
