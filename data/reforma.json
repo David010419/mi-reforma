@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796071764569,
+  "updatedAt": 1796071769258,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -45,46 +45,6 @@
     "Muebles Baño"
   ],
   "tasks": [
-    {
-      "id": "mx3qr6ux8h5xoo",
-      "title": "Nueva tarea",
-      "desc": "",
-      "status": "pendiente",
-      "priority": "media",
-      "category": "General",
-      "zone": "",
-      "start": "",
-      "due": "",
-      "costEst": 0,
-      "costReal": 0,
-      "provider": "",
-      "tags": [],
-      "subtasks": [],
-      "comments": [],
-      "links": [],
-      "created": 1796071764345,
-      "updated": 1796071764345
-    },
-    {
-      "id": "mx3qr3ndmeda7g",
-      "title": "Nueva tarea",
-      "desc": "",
-      "status": "pendiente",
-      "priority": "media",
-      "category": "General",
-      "zone": "",
-      "start": "",
-      "due": "",
-      "costEst": 0,
-      "costReal": 0,
-      "provider": "",
-      "tags": [],
-      "subtasks": [],
-      "comments": [],
-      "links": [],
-      "created": 1796071760185,
-      "updated": 1796071760185
-    },
     {
       "id": "mwy6d5sijyar2f",
       "title": "Baño garaje ",
