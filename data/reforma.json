@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796071519774,
+  "updatedAt": 1796071528449,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -110,7 +110,7 @@
       "status": "Pagado",
       "invoice": "",
       "remaining": null,
-      "notes": "",
+      "notes": "El corte inglés",
       "created": 1796071206293
     },
     {
