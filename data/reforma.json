@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796076872983,
+  "updatedAt": 1796076903836,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -419,23 +419,6 @@
       "status": "Pagado",
       "invoice": "",
       "remaining": null,
-      "attachment": "",
-      "attachmentName": "",
-      "attachmentMime": "",
-      "notes": "",
-      "created": 1795791951617
-    },
-    {
-      "id": "mwz45tz5pdhtk7",
-      "date": "",
-      "origin": "Disp. 2",
-      "category": "General",
-      "concept": "Mallazo",
-      "amount": 0,
-      "totalAgreed": null,
-      "status": "Pendiente",
-      "invoice": "",
-      "remaining": 164.5,
       "attachment": "",
       "attachmentName": "",
       "attachmentMime": "",
