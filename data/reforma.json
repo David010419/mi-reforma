@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1795907708729,
+  "updatedAt": 1796071206513,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -87,6 +87,19 @@
     }
   ],
   "expenses": [
+    {
+      "id": "mx3qf89h75k5fv",
+      "date": "2026-11-30",
+      "origin": "Disp. 3",
+      "category": "General",
+      "concept": "Aire Acondicionado Midea MTJ-90",
+      "amount": 1214.32,
+      "status": "Pagado",
+      "invoice": "",
+      "remaining": null,
+      "notes": "",
+      "created": 1796071206293
+    },
     {
       "id": "mwz45tz49w8ue2",
       "date": "2026-09-08",
