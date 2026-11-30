@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796074665408,
+  "updatedAt": 1796074668796,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -2467,7 +2467,7 @@
           "type": "furn",
           "kind": "ducha",
           "name": "Plato ducha",
-          "w": 120,
+          "w": 100,
           "h": 80,
           "h3d": 0,
           "z0": 0,
