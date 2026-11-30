@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796073170976,
+  "updatedAt": 1796073180014,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -2198,7 +2198,7 @@
           "kind": "chimenea",
           "name": "Chimenea",
           "w": 110,
-          "h": 55,
+          "h": 20,
           "z0": 80,
           "x": 68.9,
           "y": 326.4,
