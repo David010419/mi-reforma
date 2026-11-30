@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796074716952,
+  "updatedAt": 1796074726047,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -2501,6 +2501,20 @@
           "z0": 0,
           "x": 446.8,
           "y": 85.2,
+          "angle": 0,
+          "note": ""
+        },
+        {
+          "id": "mx3sinwfetqn9o",
+          "type": "furn",
+          "kind": "hornacina",
+          "name": "Hornacina ducha",
+          "w": 60,
+          "h": 15,
+          "h3d": 35,
+          "z0": 115,
+          "x": 485,
+          "y": 125,
           "angle": 0,
           "note": ""
         }
