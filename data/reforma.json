@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796071834308,
+  "updatedAt": 1796071845030,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -69,12 +69,17 @@
           "id": "mx3qsoo0rbrxty",
           "text": "Alicatado y suelo",
           "done": false
+        },
+        {
+          "id": "mx3qswxswcpdkd",
+          "text": "Anclar WC",
+          "done": false
         }
       ],
       "comments": [],
       "links": [],
       "created": 1795735186578,
-      "updated": 1796071834080
+      "updated": 1796071844800
     },
     {
       "id": "mwy6b6ciar1znv",
