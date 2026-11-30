@@ -504,7 +504,9 @@ const Obra = (() => {
   /* ---------- 5. Cuadro General Eléctrico (CGE) y Consumos ---------- */
   const DEFAULT_WATTS = {
     luz: 18, foco: 9, tiraLed: 35, aplique: 12, espejoLed: 22,
-    enchufe: 200, enchufe2: 350, enchufeEnc: 800, enchufeUsb: 60, tv: 120, red: 20, timbre: 10,
+    lamparaColgante: 24, lamparaGlobo: 20, lamparaArana: 36, ventiladorTecho: 42, carrilMagnetico: 28,
+    lamparaPie: 12, lamparaArco: 14, lamparaSobremesa: 9, balizaSuelo: 8, armarioVitrina: 18,
+    enchufe: 200, enchufe2: 350, enchufeEnc: 800, enchufeUsb: 60, tv: 120, tvPared: 135, tvPeana: 120, proyectorPantalla: 220, red: 20, timbre: 10,
     maqInt: 150, maqExt: 1800, aire: 1200, extractor: 45, radiador: 1200, compuerta: 15, mandoCentral: 8, termostatoZona: 5,
     domotica: 25, persiana: 120, motorGaraje: 450, cargadorEV: 3700, camara: 12, sensorPres: 3, videoportero: 15, wifi: 18,
     placa: 3500, horno: 2500, nevera: 180, lavadora: 2000, secadora: 2200, lavavajillas: 1800, campana: 220, microondas: 2600, vinoteca: 120,
@@ -512,9 +514,10 @@ const Obra = (() => {
   function inferCircuitId(el) {
     if (el.circuitId) return el.circuitId;
     const k = el.kind || '';
-    if (['luz', 'foco', 'tiraLed', 'aplique'].includes(k)) return 'c1';
+    if (['luz', 'foco', 'tiraLed', 'aplique', 'lamparaColgante', 'lamparaGlobo', 'lamparaArana', 'ventiladorTecho', 'carrilMagnetico', 'lamparaPie', 'lamparaArco', 'lamparaSobremesa', 'armarioVitrina'].includes(k)) return 'c1';
+    if (k === 'balizaSuelo') return (S().electrical?.circuits || []).some((x) => x.id === 'c12') ? 'c12' : 'c1';
     if (k === 'espejoLed') return (S().electrical?.circuits || []).some((x) => x.id === 'c5') ? 'c5' : 'c1';
-    if (['enchufe', 'enchufe2', 'enchufeUsb', 'tv', 'red', 'timbre'].includes(k)) return 'c2';
+    if (['enchufe', 'enchufe2', 'enchufeUsb', 'tv', 'tvPared', 'tvPeana', 'proyectorPantalla', 'red', 'timbre'].includes(k)) return 'c2';
     if (['enchufeEnc'].includes(k)) return 'c5';
     if (['placa', 'horno', 'microondas', 'campana'].includes(k)) return 'c3';
     if (['lavadora', 'secadora', 'lavavajillas', 'calentador', 'nevera', 'vinoteca'].includes(k)) return 'c4';

@@ -104,8 +104,9 @@ const Plan = (() => {
   };
   const FURN_CATS = [
     { id: 'all', label: 'Todos', ic: 'layers' },
-    { id: 'salon', label: 'Salón y comedor', ic: 'sofa' },
-    { id: 'dormitorio', label: 'Dormitorio', ic: 'home' },
+    { id: 'salon', label: 'Salón y TV', ic: 'sofa' },
+    { id: 'iluminacion', label: 'Iluminación', ic: 'hint' },
+    { id: 'dormitorio', label: 'Dormitorio y armarios', ic: 'home' },
     { id: 'cocina', label: 'Cocina', ic: 'layers' },
     { id: 'bano', label: 'Baño y ducha', ic: 'drop' },
     { id: 'estructura', label: 'Estructura', ic: 'wall' },
@@ -114,12 +115,37 @@ const Plan = (() => {
   let furnCat = 'all', furnQuery = '';
   const FURN = [
     { kind: 'cama', name: 'Cama 180', w: 180, h: 200, cat: 'dormitorio' }, { kind: 'cama', name: 'Cama 150', w: 150, h: 200, cat: 'dormitorio' }, { kind: 'cama', name: 'Cama 135', w: 135, h: 190, cat: 'dormitorio' }, { kind: 'cama', name: 'Cama 90', w: 90, h: 190, cat: 'dormitorio' },
-    { kind: 'cuna', name: 'Cuna', w: 70, h: 130, cat: 'dormitorio' }, { kind: 'mesita', name: 'Mesita', w: 45, h: 40, cat: 'dormitorio' }, { kind: 'comoda', name: 'Cómoda', w: 110, h: 48, cat: 'dormitorio' },
-    { kind: 'armario', name: 'Armario', w: 180, h: 60, cat: 'dormitorio' }, { kind: 'vestidor', name: 'Vestidor', w: 240, h: 60, cat: 'dormitorio' }, { kind: 'escritorio', name: 'Escritorio', w: 120, h: 60, cat: 'dormitorio' }, { kind: 'sillaOficina', name: 'Silla oficina', w: 60, h: 60, cat: 'dormitorio' },
-    { kind: 'sofa', name: 'Sofá 3 plazas', w: 210, h: 90, cat: 'salon' }, { kind: 'sofaL', name: 'Sofá chaise longue', w: 270, h: 165, cat: 'salon' }, { kind: 'sofa', name: 'Sillón', w: 85, h: 85, cat: 'salon' },
-    { kind: 'mesaCentro', name: 'Mesa centro', w: 110, h: 60, cat: 'salon' }, { kind: 'alfombra', name: 'Alfombra', w: 240, h: 170, cat: 'salon' }, { kind: 'tv', name: 'Mueble TV', w: 180, h: 40, cat: 'salon' },
-    { kind: 'estanteria', name: 'Estantería', w: 140, h: 35, cat: 'salon' }, { kind: 'chimenea', name: 'Chimenea', w: 110, h: 55, cat: 'salon' },
-    { kind: 'mesa', name: 'Mesa comedor', w: 160, h: 90, cat: 'salon' }, { kind: 'mesaRedonda', name: 'Mesa redonda', w: 110, h: 110, cat: 'salon' }, { kind: 'silla', name: 'Silla', w: 45, h: 45, cat: 'salon' }, { kind: 'taburete', name: 'Taburete', w: 40, h: 40, cat: 'salon' },
+    { kind: 'cabecero', name: 'Cabecero tapizado / listones', w: 190, h: 9, h3d: 115, z0: 0, frontColor: '#d6cfc4', cat: 'dormitorio' },
+    { kind: 'cuna', name: 'Cuna', w: 70, h: 130, cat: 'dormitorio' }, { kind: 'mesita', name: 'Mesita de noche', w: 48, h: 40, h3d: 52, cat: 'dormitorio' }, { kind: 'comoda', name: 'Cómoda cajonera', w: 110, h: 48, h3d: 82, cat: 'dormitorio' }, { kind: 'tocador', name: 'Tocador con espejo', w: 100, h: 45, h3d: 76, cat: 'dormitorio' },
+    { kind: 'armario', name: 'Armario puertas abatibles', w: 180, h: 60, h3d: 235, doorType: 'abatible', doorFinish: 'liso', frontColor: '#f8fafc', cat: 'dormitorio' },
+    { kind: 'armarioCorredera', name: 'Armario puertas correderas', w: 200, h: 62, h3d: 235, doorType: 'corredera', doorFinish: 'espejo', frontColor: '#f1f5f9', cat: 'dormitorio' },
+    { kind: 'armarioVitrina', name: 'Armario vitrina cristal + LED', w: 180, h: 60, h3d: 235, doorType: 'abatible', doorFinish: 'cristalAhumado', innerLed: true, frontColor: '#1e293b', cat: 'dormitorio' },
+    { kind: 'vestidor', name: 'Vestidor abierto / modular', w: 240, h: 60, h3d: 235, doorType: 'abierto', doorFinish: 'madera', frontColor: '#c8a97e', cat: 'dormitorio' },
+    { kind: 'zapatero', name: 'Zapatero / Recibidor', w: 100, h: 32, h3d: 95, doorType: 'abatible', doorFinish: 'liso', frontColor: '#f1ede6', cat: 'dormitorio' },
+    { kind: 'escritorio', name: 'Escritorio', w: 130, h: 60, h3d: 75, cat: 'dormitorio' }, { kind: 'sillaOficina', name: 'Silla oficina ergonómica', w: 58, h: 58, h3d: 92, cat: 'dormitorio' },
+    { kind: 'sofa', name: 'Sofá 3 plazas', w: 220, h: 95, h3d: 80, cat: 'salon' }, { kind: 'sofaL', name: 'Sofá chaise longue', w: 280, h: 165, h3d: 80, cat: 'salon' }, { kind: 'sillonRelax', name: 'Butaca / Sillón diseño', w: 82, h: 84, h3d: 82, cat: 'salon' }, { kind: 'puff', name: 'Puff / Reposapiés', w: 55, h: 55, h3d: 42, cat: 'salon' },
+    { kind: 'mesaCentro', name: 'Mesa de centro', w: 115, h: 62, h3d: 40, cat: 'salon' }, { kind: 'alfombra', name: 'Alfombra salón', w: 250, h: 180, h3d: 2, cat: 'salon' },
+    { kind: 'tv', name: 'Mueble TV + Televisor', w: 190, h: 42, h3d: 48, tvInches: 65, tvScreen: 'ambiente', ambilight: true, cat: 'salon' },
+    { kind: 'muebleTvBajo', name: 'Mueble TV bajo (sin tele)', w: 200, h: 40, h3d: 42, z0: 15, doorType: 'abatible', doorFinish: 'alistonado', frontColor: '#c8a97e', cat: 'salon' },
+    { kind: 'tvPared', name: 'TV colgada pared 65"', w: 145, h: 7, h3d: 83, z0: 105, tvScreen: 'ambiente', ambilight: true, cat: 'salon' },
+    { kind: 'tvPared', name: 'TV colgada pared 55"', w: 123, h: 7, h3d: 71, z0: 110, tvScreen: 'ambiente', ambilight: false, cat: 'salon' },
+    { kind: 'tvPared', name: 'TV colgada XXL 75"', w: 168, h: 7, h3d: 96, z0: 100, tvScreen: 'cine', ambilight: true, cat: 'salon' },
+    { kind: 'tvPeana', name: 'TV sobre peana (sobre mueble)', w: 124, h: 22, h3d: 76, z0: 50, autoOnTop: true, tvScreen: 'cine', cat: 'salon' },
+    { kind: 'proyectorPantalla', name: 'Pantalla proyector cine', w: 220, h: 10, h3d: 125, z0: 95, tvScreen: 'cine', cat: 'salon' },
+    { kind: 'alistonado', name: 'Panel pared alistonado madera', w: 180, h: 5, h3d: 250, z0: 0, frontColor: '#b98b56', cat: 'salon' },
+    { kind: 'aparador', name: 'Aparador / Buffet', w: 160, h: 44, h3d: 82, doorType: 'abatible', doorFinish: 'alistonado', frontColor: '#c8a97e', cat: 'salon' },
+    { kind: 'estanteria', name: 'Estantería librería', w: 140, h: 35, h3d: 190, cat: 'salon' }, { kind: 'chimenea', name: 'Chimenea / Bioetanol', w: 120, h: 45, h3d: 95, cat: 'salon' },
+    { kind: 'mesa', name: 'Mesa comedor', w: 180, h: 92, h3d: 76, cat: 'salon' }, { kind: 'mesaRedonda', name: 'Mesa comedor redonda', w: 120, h: 120, h3d: 76, cat: 'salon' },
+    { kind: 'silla', name: 'Silla comedor', w: 46, h: 48, h3d: 82, cat: 'salon' }, { kind: 'taburete', name: 'Taburete alto isla/barra', w: 40, h: 40, h3d: 65, cat: 'salon' },
+    { kind: 'lamparaColgante', name: 'Lámpara colgante lineal (isla/mesa)', w: 105, h: 18, h3d: 75, z0: 172, lightTemp: '2700', frontColor: '#18181b', cat: 'iluminacion' },
+    { kind: 'lamparaGlobo', name: 'Lámpara colgante esferas cristal', w: 55, h: 55, h3d: 78, z0: 170, lightTemp: '2700', frontColor: '#d4af37', cat: 'iluminacion' },
+    { kind: 'lamparaArana', name: 'Lámpara techo anillos LED', w: 78, h: 78, h3d: 42, z0: 205, lightTemp: '3000', frontColor: '#18181b', cat: 'iluminacion' },
+    { kind: 'ventiladorTecho', name: 'Ventilador techo con luz LED', w: 122, h: 122, h3d: 34, z0: 214, lightTemp: '3000', frontColor: '#c8a97e', cat: 'iluminacion' },
+    { kind: 'carrilMagnetico', name: 'Carril magnético techo + focos', w: 180, h: 8, h3d: 7, z0: 243, lightTemp: '3000', frontColor: '#18181b', cat: 'iluminacion' },
+    { kind: 'lamparaPie', name: 'Lámpara de pie salón', w: 42, h: 42, h3d: 165, z0: 0, lightTemp: '2700', frontColor: '#18181b', cat: 'iluminacion' },
+    { kind: 'lamparaArco', name: 'Lámpara de arco sobre sofá', w: 115, h: 42, h3d: 195, z0: 0, lightTemp: '2700', frontColor: '#cbd5e1', cat: 'iluminacion' },
+    { kind: 'lamparaSobremesa', name: 'Lámpara mesita / sobremesa', w: 28, h: 28, h3d: 42, z0: 52, autoOnTop: true, lightTemp: '2700', frontColor: '#f8fafc', cat: 'iluminacion' },
+    { kind: 'balizaSuelo', name: 'Baliza LED jardín / paso', w: 22, h: 22, h3d: 65, z0: 0, ext: true, lightTemp: '3000', frontColor: '#1e293b', cat: 'iluminacion' },
     { kind: 'moduloCocina', name: 'Módulo cocina a medida', w: 80, h: 60, h3d: 85, z0: 0, plinth: 10, handleType: 'gola', frontColor: '#f1ede6', cat: 'cocina', sections: [{ id: 's1', kind: 'cacerolero', h: 35, anim: true, cutlery: false }, { id: 's2', kind: 'cajon', h: 25, anim: true, cutlery: false }, { id: 's3', kind: 'cubertero', h: 15, anim: true, cutlery: true }] },
     { kind: 'encimera', name: 'Encimera', w: 240, h: 60, cat: 'cocina' }, { kind: 'fregadero', name: 'Fregadero', w: 80, h: 60, cat: 'cocina' }, { kind: 'placa', name: 'Placa cocción', w: 60, h: 60, cat: 'cocina' },
     { kind: 'muebleBajo', name: 'Mueble bajo cocina', w: 60, h: 60, cat: 'cocina' }, { kind: 'muebleCajon', name: 'Cajonero cocina', w: 80, h: 60, cat: 'cocina' }, { kind: 'muebleRincon', name: 'Rincón cocina', w: 90, h: 90, cat: 'cocina' },
@@ -149,6 +175,108 @@ const Plan = (() => {
     abatible: 'Abatible', corredera: 'Corredera', doble: 'Doble hoja',
     balconera: 'Balconera abatible (2 hojas)', correderaDoble: 'Balconera corredera doble',
     garaje: 'Puerta de garaje eléctrica', blindada: 'Puerta entrada / acorazada', hueco: 'Hueco sin puerta',
+  };
+  const DOOR_COLORS = [
+    { id: '#f8fafc', label: 'Blanco lacado' },
+    { id: '#ebe5dc', label: 'Blanco roto / Arena' },
+    { id: '#c49060', label: 'Roble natural' },
+    { id: '#7c4a24', label: 'Nogal oscuro' },
+    { id: '#475569', label: 'Gris antracita' },
+    { id: '#18181b', label: 'Negro mate' },
+    { id: '#7f9c96', label: 'Verde salvia' },
+  ];
+  const DOOR_STYLES = {
+    lisa: 'Lisa minimalista',
+    ranurada: 'Fresada (4 rayas horizontales)',
+    plafones: 'Clásica con plafones en relieve',
+    vidriera: 'Con cristalera / cuarterones',
+    cristal: 'Hoja íntegra de cristal templado',
+  };
+  const HANDLE_FINISHES = {
+    '#18181b': 'Negro mate',
+    '#cbd5e1': 'Cromo / Inox',
+    '#d4af37': 'Latón / Dorado',
+    '#f8fafc': 'Blanco',
+  };
+  const WARDROBE_SET = new Set(['armario', 'armarioCorredera', 'armarioVitrina', 'vestidor', 'zapatero', 'aparador', 'muebleTvBajo']);
+  const WARDROBE_DOORS = {
+    abatible: 'Puertas abatibles con bisagra',
+    corredera: 'Puertas correderas (carril)',
+    plegable: 'Puertas plegables en libro',
+    abierto: 'Abierto sin puertas (interior visto)',
+  };
+  const WARDROBE_FINISHES = {
+    liso: 'Lacado / Melamina lisa',
+    madera: 'Madera / Roble veteado',
+    espejo: 'Con espejo frontal',
+    cristalAhumado: 'Cristal ahumado + perfil negro',
+    alistonado: 'Palillería / listones verticales',
+  };
+  const TV_SET = new Set(['tv', 'tvPared', 'tvPeana', 'proyectorPantalla']);
+  const TV_SCREENS = {
+    ambiente: 'Modo Arte / Cuadro (The Frame)',
+    cine: 'Pantalla encendida (Cine / TV)',
+    apagada: 'Pantalla apagada (Negro cristal)',
+  };
+  const LIGHT_FURN_SET = new Set([
+    'espejoLed', 'lamparaColgante', 'lamparaGlobo', 'lamparaArana',
+    'ventiladorTecho', 'carrilMagnetico', 'lamparaPie', 'lamparaArco',
+    'lamparaSobremesa', 'balizaSuelo', 'armarioVitrina',
+  ]);
+  const MECH_COLORS = {
+    blanco: { label: 'Blanco polar', hex: '#f8fafc' },
+    arena: { label: 'Arena / Cálido', hex: '#e2dcd3' },
+    aluminio: { label: 'Aluminio / Inox', hex: '#94a3b8' },
+    antracita: { label: 'Gris antracita', hex: '#334155' },
+    negro: { label: 'Negro mate', hex: '#18181b' },
+    champagne: { label: 'Champagne / Dorado', hex: '#d4af37' },
+    cristal: { label: 'Cristal táctil negro', hex: '#0f172a' },
+  };
+  const SWITCH_MODES = {
+    tecla1: '1 tecla ancha',
+    tecla2: 'Doble tecla (2 encendidos)',
+    tecla3: 'Triple tecla (3 encendidos)',
+    regulable: 'Regulador giratorio (Dimmer LED)',
+    tactil: 'Táctil domótico con piloto LED',
+    palanca: 'Palanca de diseño / retro',
+  };
+  const SOCKET_TYPES = {
+    schuko: 'Base enchufe Schuko estándar',
+    usb: 'Enchufe Schuko + doble USB-C',
+    multimedia: 'Kit TV + Red RJ45 + Enchufes',
+    estanco: 'Con tapa estanca IP44 (baño/ext.)',
+    potencia: 'Toma fuerza 25A (horno/clima)',
+  };
+  const GANG_OPTS = {
+    1: '1 elemento (marco simple)',
+    2: '2 elementos (marco doble)',
+    3: '3 elementos (marco triple)',
+    4: '4 elementos (marco cuádruple)',
+  };
+  const LIGHT_FIXTURE_STYLES = {
+    auto: 'Automático según símbolo',
+    plafon: 'Plafón circular techo',
+    downlight: 'Foco empotrado aro fino',
+    cilindro: 'Foco superficie cilíndrico (tubo)',
+    dobleFoco: 'Doble foco empotrado orientable',
+    lineal: 'Perfil lineal LED minimalista',
+    colgante: 'Luminaria suspendida puntual',
+    updown: 'Aplique pared haz arriba/abajo',
+    esfera: 'Globo cristal opal',
+  };
+  const LIGHT_TEMPS = {
+    '2700': { label: 'Cálida acogedora (2700K)', hex: '#ffd88a', num: 0xffd88a },
+    '3000': { label: 'Blanco cálido (3000K)', hex: '#ffe9b8', num: 0xffe9b8 },
+    '4000': { label: 'Blanco neutro natural (4000K)', hex: '#fff9eb', num: 0xfff9eb },
+    '6000': { label: 'Blanco frío técnico (6000K)', hex: '#dbeafe', num: 0xdbeafe },
+  };
+  const STACK_LAYERS = {
+    auto: 'Automático por tipo y altura',
+    '-2': 'Fondo / Suelo (bajo todo, ej. alfombra)',
+    '-1': 'Debajo de mesa / encimera (ej. silla)',
+    '0': 'Nivel medio estándar',
+    '1': 'Encima de otro mueble (ej. TV, lámpara)',
+    '2': 'Suspendido / Techo (sobre todo)',
   };
   const WIN_KINDS = {
     corredera: 'Corredera', abatible: 'Abatible (1 hoja)', abatible2: 'Abatible (2 hojas)',
@@ -217,7 +345,7 @@ const Plan = (() => {
   const PUIKEY = 'mi-reforma:ui:plan';
   const DEF_LAYERS = { grid: true, rooms: true, walls: true, openings: true, furn: true, elec: true, fonta: true, clima: true, domo: true, instTecho: true, instSuelo: true, instEmpotrado: true, dims: true, text: true, pins: true, sketch: true };
   const savedPui = safeJSON(localStorage.getItem(PUIKEY)) || {};
-  const pui = Object.assign({ grid: 5, snap: true, ortho: true, autoDims: true, wallThick: 15, wallStatus: 'existente', viewPreset: 'todo', ductKind: 'impulsion', ductWidth: 26, ductHeight: 242, ductRoute: 'techo', ductVis: 'empotrado', pencilOnly: false, sketchColor: '#ef4444', sketchSize: 4, panelHidden: false, onionOn: false, onionPlanId: 'auto', onionOpacity: 0.34, onionSnap: true }, savedPui);
+  const pui = Object.assign({ grid: 5, snap: true, ortho: true, autoDims: true, wallThick: 15, wallStatus: 'existente', doorColor: '', doorStyle: 'lisa', mechColor: 'blanco', mechMode: 'tecla1', socketGangs: 1, socketType: 'schuko', viewPreset: 'todo', ductKind: 'impulsion', ductWidth: 26, ductHeight: 242, ductRoute: 'techo', ductVis: 'empotrado', pencilOnly: false, sketchColor: '#ef4444', sketchSize: 4, panelHidden: false, onionOn: false, onionPlanId: 'auto', onionOpacity: 0.34, onionSnap: true }, savedPui);
   pui.layers = Object.assign({}, DEF_LAYERS, savedPui.layers || {});
   const savePui = () => localStorage.setItem(PUIKEY, JSON.stringify(pui));
 
@@ -380,16 +508,80 @@ const Plan = (() => {
     };
   }
 
+  /* ---------- Capas verticales y superposición inteligente de mobiliario ---------- */
+  const SURFACE_HOLDERS = new Set(['mesa', 'mesaRedonda', 'escritorio', 'isla', 'peninsula', 'encimera', 'mesita', 'comoda', 'tocador', 'tv', 'muebleTvBajo', 'aparador', 'muebleBajo', 'muebleCajon', 'moduloCocina', 'muebleBano', 'mesaCentro']);
+  const UNDER_TABLE_SET = new Set(['silla', 'sillaOficina', 'taburete', 'puff']);
+
+  function furnStackRank(f) {
+    if (f && f.stackOrder !== undefined && f.stackOrder !== null && f.stackOrder !== '' && f.stackOrder !== 'auto') {
+      return num(f.stackOrder, 0);
+    }
+    const k = f?.kind || '';
+    const z0 = num(f?.z0, 0);
+    if (k === 'alfombra' || k === 'ducha' || k === 'piscina') return -2;
+    if (UNDER_TABLE_SET.has(k) && z0 <= 10) return -1;
+    if (['lamparaColgante', 'lamparaGlobo', 'lamparaArana', 'ventiladorTecho', 'carrilMagnetico', 'lamparaArco'].includes(k) || z0 >= 160) return 2;
+    if (['tvPared', 'tvPeana', 'lamparaSobremesa', 'muebleAlto', 'campana', 'espejoLed', 'proyectorPantalla'].includes(k) || z0 >= 42) return 1;
+    if (['mesa', 'mesaRedonda', 'escritorio', 'isla', 'peninsula', 'encimera'].includes(k)) return 0.5;
+    return 0;
+  }
+
+  function pointInFurn(p, f, pad = 0) {
+    if (!f || f.type !== 'furn') return false;
+    const loc = rotPt(p.x - f.x, p.y - f.y, -(f.angle || 0));
+    return Math.abs(loc.x) <= (f.w || 40) / 2 + pad && Math.abs(loc.y) <= (f.h || 40) / 2 + pad;
+  }
+
+  function furnBoxesOverlap(a, b) {
+    if (!a || !b || a.id === b.id || a.type !== 'furn' || b.type !== 'furn') return false;
+    const ra = Math.hypot(a.w || 40, a.h || 40) / 2, rb = Math.hypot(b.w || 40, b.h || 40) / 2;
+    if (Math.hypot(a.x - b.x, a.y - b.y) > ra + rb) return false;
+    const corners = (f) => {
+      const hw = (f.w || 40) / 2, hh = (f.h || 40) / 2;
+      return [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]].map(([lx, ly]) => {
+        const q = rotPt(lx, ly, f.angle || 0);
+        return { x: f.x + q.x, y: f.y + q.y };
+      });
+    };
+    const ca = corners(a), cb = corners(b);
+    if (ca.some((pt) => pointInFurn(pt, b, -1)) || cb.some((pt) => pointInFurn(pt, a, -1))) return true;
+    return pointInFurn({ x: a.x, y: a.y }, b) || pointInFurn({ x: b.x, y: b.y }, a);
+  }
+
+  function furnOverlapsOf(f, list = els()) {
+    if (!f || f.type !== 'furn') return [];
+    return list.filter((o) => o.type === 'furn' && o.id !== f.id && furnBoxesOverlap(f, o))
+      .sort((a, b) => furnStackRank(b) - furnStackRank(a));
+  }
+
+  function autoPlaceOnSurface(f, list = els()) {
+    if (!f || f.type !== 'furn' || f.z0Manual) return;
+    if (!['tvPeana', 'lamparaSobremesa', 'lavabo'].includes(f.kind) && !f.autoOnTop) return;
+    const hits = list.filter((o) => o.type === 'furn' && o.id !== f.id && SURFACE_HOLDERS.has(o.kind) && pointInFurn({ x: f.x, y: f.y }, o, 4));
+    if (hits.length) {
+      hits.sort((a, b) => ((b.z0 || 0) + (b.h3d || furn3DStyle(b.kind).h)) - ((a.z0 || 0) + (a.h3d || furn3DStyle(a.kind).h)));
+      const top = hits[0];
+      f.z0 = r1((top.z0 || 0) + (top.h3d || furn3DStyle(top.kind).h));
+    } else if (f.kind === 'tvPeana' || f.kind === 'lamparaSobremesa') {
+      f.z0 = 50;
+    }
+  }
+
   /* ---------- Render de elementos (compartido editor / exportación / miniatura) ---------- */
   function furnShape(f, s, th, opts = {}) {
     const px = (v) => v / s, w = f.w, h = f.h, x0 = -w / 2, y0 = -h / 2, sw = px(1.2);
+    if (opts.ghostUnder) {
+      const gSt = `fill="none" stroke="${th.furn}" stroke-width="${px(1.15)}" stroke-dasharray="${px(4)} ${px(3)}" opacity=".6"`;
+      if (f.kind === 'taburete' || f.kind === 'sillaOficina') return `<circle r="${Math.min(w, h) / 2}" ${gSt}/>`;
+      return `<rect x="${x0}" y="${y0}" width="${w}" height="${h}" rx="${Math.min(w, h) * 0.08}" ${gSt}/>`;
+    }
     const st = `stroke="${th.furn}" stroke-width="${sw}" fill="none"`;
     const fillCol = f.frontColor || th.furnFill;
     const base = `fill="${fillCol}" stroke="${th.furn}" stroke-width="${sw}"`;
     const R = (x, y, ww, hh, rx = 0, extra = st) => `<rect x="${x}" y="${y}" width="${Math.max(0, ww)}" height="${Math.max(0, hh)}" rx="${rx}" ${extra}/>`;
     let o = '';
     switch (f.kind) {
-      case 'mesaRedonda': o += `<ellipse rx="${w / 2}" ry="${h / 2}" ${base}/><ellipse rx="${w / 2 - 6}" ry="${h / 2 - 6}" ${st}/>`; break;
+      case 'mesaRedonda': case 'puff': o += `<ellipse rx="${w / 2}" ry="${h / 2}" ${base}/><ellipse rx="${w / 2 - 6}" ry="${h / 2 - 6}" ${st}/>`; break;
       case 'baneraExenta': o += `<ellipse rx="${w / 2}" ry="${h / 2}" ${base}/><ellipse rx="${w / 2 - 8}" ry="${h / 2 - 8}" ${st}/><circle cx="${x0 + 20}" cy="0" r="3" ${st}/>`; break;
       case 'mampara': o += R(x0, y0, w, h, 1, `fill="#38bdf8" fill-opacity=".45" stroke="#0284c7" stroke-width="${sw * 1.4}"`); break;
       case 'mamparaCorredera': o += R(x0, y0, w * 0.56, h * 0.5, 1, `fill="#38bdf8" fill-opacity=".45" stroke="#0284c7" stroke-width="${sw}"`) + R(x0 + w * 0.44, 0, w * 0.56, h * 0.5, 1, `fill="#38bdf8" fill-opacity=".45" stroke="#0284c7" stroke-width="${sw}"`); break;
@@ -400,6 +592,52 @@ const Plan = (() => {
         break;
       }
       case 'taburete': o += `<circle r="${Math.min(w, h) / 2}" ${base}/><circle r="${Math.min(w, h) * 0.28}" ${st}/>`; break;
+      case 'lamparaGlobo': case 'lamparaPie': case 'lamparaSobremesa': case 'balizaSuelo': {
+        const rr = Math.min(w, h) / 2;
+        o += `<circle r="${rr}" fill="${f.frontColor || '#fef3c7'}" fill-opacity=".85" stroke="#d97706" stroke-width="${sw * 1.3}"/><circle r="${rr * 0.42}" fill="#fbbf24" fill-opacity=".55" stroke="#b45309" stroke-width="${sw}"/>`;
+        break;
+      }
+      case 'lamparaArana': {
+        const rr = Math.min(w, h) / 2;
+        o += `<circle r="${rr}" fill="none" stroke="${f.frontColor || '#18181b'}" stroke-width="${sw * 2.2}"/><circle r="${rr * 0.65}" fill="none" stroke="#f59e0b" stroke-width="${sw * 1.8}"/><circle r="${rr * 0.22}" fill="${f.frontColor || '#18181b'}"/>`;
+        break;
+      }
+      case 'ventiladorTecho': {
+        const rr = Math.min(w, h) / 2;
+        o += `<circle r="${rr}" fill="none" stroke="${th.furn}" stroke-width="${px(0.9)}" stroke-dasharray="${px(4)} ${px(3)}" opacity=".5"/>`;
+        for (let b = 0; b < 4; b++) {
+          o += `<g transform="rotate(${b * 90 + 25})"><rect x="${rr * 0.18}" y="${-rr * 0.11}" width="${rr * 0.76}" height="${rr * 0.22}" rx="${rr * 0.09}" ${base}/></g>`;
+        }
+        o += `<circle r="${rr * 0.23}" fill="#fef3c7" stroke="#d97706" stroke-width="${sw * 1.3}"/>`;
+        break;
+      }
+      case 'lamparaArco': {
+        const rr = Math.min(h * 0.42, 18);
+        o += `<circle cx="${x0 + rr}" cy="0" r="${rr * 0.65}" fill="${f.frontColor || '#64748b'}" stroke="${th.furn}" stroke-width="${sw}"/>`
+          + `<line x1="${x0 + rr}" y1="0" x2="${-x0 - rr}" y2="0" stroke="${th.furn}" stroke-width="${sw * 1.8}"/>`
+          + `<circle cx="${-x0 - rr}" cy="0" r="${rr}" fill="#fef3c7" stroke="#d97706" stroke-width="${sw * 1.3}"/>`;
+        break;
+      }
+      case 'lamparaColgante': case 'carrilMagnetico': {
+        o += R(x0, y0, w, h, Math.min(h / 2, 4), `fill="${f.frontColor || '#18181b'}" stroke="#d97706" stroke-width="${sw * 1.2}"`);
+        const spots = f.kind === 'carrilMagnetico' ? Math.max(3, Math.round(w / 45)) : 2;
+        for (let k = 0; k < spots; k++) {
+          const sx = x0 + (w / (spots + 1)) * (k + 1);
+          o += `<circle cx="${sx}" cy="0" r="${Math.min(h * 0.32, 3.5)}" fill="#fde047"/>`;
+        }
+        break;
+      }
+      case 'tvPared':
+        o += R(x0, y0, w, h, 1.5, `fill="#0f172a" stroke="#38bdf8" stroke-width="${sw * 1.1}"`)
+          + `<line x1="${x0 + 6}" y1="${-y0 + 2}" x2="${-x0 - 6}" y2="${-y0 + 2}" stroke="#38bdf8" stroke-opacity=".55" stroke-width="${px(1)}"/>`;
+        break;
+      case 'tvPeana':
+        o += `<ellipse cx="0" cy="0" rx="${Math.min(24, w * 0.22)}" ry="${h * 0.44}" fill="#334155" stroke="${th.furn}" stroke-width="${sw}"/>`
+          + R(x0, -2.5, w, 5, 1.5, `fill="#0f172a" stroke="#38bdf8" stroke-width="${sw}"`);
+        break;
+      case 'proyectorPantalla':
+        o += R(x0, y0, w, h, 2, `fill="#f8fafc" stroke="#334155" stroke-width="${sw * 1.3}"`) + `<line x1="${x0 + 4}" y1="${-y0 - 1.5}" x2="${-x0 - 4}" y2="${-y0 - 1.5}" stroke="#0284c7" stroke-width="${sw * 1.5}"/>`;
+        break;
       case 'sofaL': {
         const d1 = Math.min(90, h * 0.55), d2 = Math.min(95, w * 0.36);
         o += `<path d="M${x0} ${y0} H${-x0} V${-y0} H${-x0 - d2} V${y0 + d1} H${x0} Z" ${base}/>`;
@@ -420,17 +658,60 @@ const Plan = (() => {
         o += `<path d="M${x0} ${y0 + 42} H${-x0}" ${st}/><path d="M${x0} ${y0 + 42} L${x0 + w * 0.22} ${y0 + 62} H${-x0}" ${st} stroke-opacity=".5"/>`;
         break;
       }
-      case 'sofa': {
-        const a = Math.max(12, Math.min(22, w * 0.1)), b = Math.max(15, h * 0.25);
+      case 'cabecero': case 'alistonado': {
+        const slats = Math.max(6, Math.round(w / 10));
+        for (let i = 1; i < slats; i++) { const xx = x0 + (w / slats) * i; o += `<line x1="${xx}" y1="${y0}" x2="${xx}" y2="${-y0}" ${st} stroke-opacity=".55"/>`; }
+        break;
+      }
+      case 'sofa': case 'sillonRelax': {
+        const a = Math.max(10, Math.min(22, w * 0.12)), b = Math.max(15, h * 0.25);
         o += R(x0, y0, w, b, 4) + R(x0, y0, a, h, 4) + R(-x0 - a, y0, a, h, 4);
         const n = w > 160 ? 3 : w > 110 ? 2 : 1, cw = (w - 2 * a) / n;
         for (let i = 1; i < n; i++) o += `<path d="M${x0 + a + i * cw} ${y0 + b} V${-y0}" ${st}/>`;
         break;
       }
       case 'silla': o += R(x0 + 3, y0, w - 6, h * 0.18, 3); break;
-      case 'mesa': case 'isla': case 'escritorio': o += R(x0 + 5, y0 + 5, w - 10, h - 10, 2, `${st} stroke-opacity=".45"`); break;
+      case 'mesa': case 'isla': case 'escritorio': case 'tocador': o += R(x0 + 5, y0 + 5, w - 10, h - 10, 2, `${st} stroke-opacity=".45"`); break;
       case 'mesita': o += `<circle r="${Math.min(w, h) * 0.22}" ${st} stroke-opacity=".6"/>`; break;
-      case 'armario': o += `<path d="M${x0 + 4} 0 H${-x0 - 4}" ${st} stroke-dasharray="${px(5)} ${px(3)}"/>`; for (let i = 1; i < Math.max(2, Math.round(w / 50)); i++) { const xx = x0 + (w / Math.max(2, Math.round(w / 50))) * i; o += `<path d="M${xx} ${-y0} V${-y0 - 6}" ${st}/>`; } break;
+      case 'armario': case 'armarioCorredera': case 'armarioVitrina': case 'vestidor': case 'zapatero': case 'aparador': case 'muebleTvBajo': {
+        const dType = f.doorType || (f.kind === 'armarioCorredera' ? 'corredera' : f.kind === 'vestidor' ? 'abierto' : 'abatible');
+        const nDoors = Math.max(1, num(f.doorCount, 0) || Math.max(2, Math.round(w / 52)));
+        const dw = w / nDoors;
+        if (h >= 48) o += `<path d="M${x0 + 5} 0 H${-x0 - 5}" ${st} stroke-dasharray="${px(5)} ${px(3)}" stroke-opacity=".55"/>`;
+        if (dType === 'abierto') {
+          for (let i = 1; i < nDoors; i++) { const xx = x0 + dw * i; o += `<line x1="${xx}" y1="${y0}" x2="${xx}" y2="${-y0}" ${st} stroke-opacity=".55"/>`; }
+        } else if (dType === 'corredera') {
+          const nSl = Math.max(2, Math.min(4, Math.round(w / 85)));
+          const slW = (w - 6) / nSl + 6;
+          const animS = Math.max(sim2d.doors || 0, sim2d.kitchen || 0);
+          for (let i = 0; i < nSl; i++) {
+            const baseX = x0 + 3 + i * ((w - 6 - slW) / Math.max(1, nSl - 1));
+            const shift = i % 2 === 1 ? -animS * slW * 0.65 : 0;
+            const yy = -y0 - (i % 2 === 0 ? 5.5 : 2.5);
+            o += R(baseX + shift, yy, slW, 2.4, 0.5, `fill="${th.furn}" stroke="none"`);
+          }
+        } else {
+          // Puertas abatibles / plegables con frentes y arco sutil de apertura
+          const animA = Math.max(sim2d.doors || 0, sim2d.kitchen || 0);
+          for (let i = 0; i < nDoors; i++) {
+            const lx = x0 + i * dw;
+            if (i > 0) o += `<line x1="${lx}" y1="${-y0 - 5}" x2="${lx}" y2="${-y0}" ${st}/>`;
+            const hingeRight = i % 2 === 1 && nDoors > 1;
+            const hx = hingeRight ? lx + dw : lx;
+            const dir = hingeRight ? -1 : 1;
+            const openAng = (Math.PI / 2) * (0.08 + animA * 0.88);
+            const ex = hx + Math.cos(openAng) * dw * dir, ey = -y0 + Math.sin(openAng) * dw;
+            o += `<line x1="${hx}" y1="${-y0}" x2="${ex}" y2="${ey}" stroke="${th.furn}" stroke-width="${sw * 1.4}"/>`;
+            if (animA > 0.05 || s > 0.55) {
+              o += `<path d="M${hx + dw * dir} ${-y0} A${dw} ${dw} 0 0 ${hingeRight ? 0 : 1} ${ex} ${ey}" fill="none" stroke="${th.furn}" stroke-width="${px(0.8)}" stroke-dasharray="${px(3)} ${px(2.5)}" opacity=".45"/>`;
+            }
+          }
+        }
+        if (f.doorFinish === 'espejo' || f.doorFinish === 'cristalAhumado') {
+          o += `<line x1="${x0 + 8}" y1="${-y0 - 2}" x2="${-x0 - 8}" y2="${-y0 - 2}" stroke="#38bdf8" stroke-width="${sw * 1.5}"/>`;
+        }
+        break;
+      }
       case 'encimera': o += `<path d="M${x0} ${-y0 - 4} H${-x0}" ${st}/>`; break;
       case 'fregadero': { const n = w >= 70 ? 2 : 1, bw = (w - 8 * (n + 1)) / n; for (let i = 0; i < n; i++) o += R(x0 + 8 + i * (bw + 8), y0 + 14, bw, h - 22, 6); o += `<circle cx="0" cy="${y0 + 7}" r="3" ${st}/>`; break; }
       case 'placa': { const r = Math.min(w, h) * 0.15; [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => { o += `<circle cx="${(a * w) / 4}" cy="${(b * h) / 4}" r="${r}" ${st}/>`; }); break; }
@@ -470,7 +751,7 @@ const Plan = (() => {
       case 'pilar': o += R(x0, y0, w, h, 0, `fill="${th.wall}" stroke="${th.wall}" stroke-width="${sw}"`) + `<path d="M${x0} ${y0} L${-x0} ${-y0} M${-x0} ${y0} L${x0} ${-y0}" stroke="${th.bg}" stroke-width="${sw}"/>`; break;
       case 'alfombra': o += R(x0 + 8, y0 + 8, w - 16, h - 16, 2, `${st} stroke-dasharray="${px(5)} ${px(3)}" stroke-opacity=".6"`); break;
       case 'mesaCentro': o += R(x0 + 6, y0 + 6, w - 12, h - 12, 4, `${st} stroke-opacity=".5"`); break;
-      case 'estanteria': case 'comoda': case 'vestidor': { const n = Math.max(2, Math.round(w / 45)); for (let i = 1; i < n; i++) { const xx = x0 + (w / n) * i; o += `<line x1="${xx}" y1="${y0}" x2="${xx}" y2="${-y0}" ${st} stroke-opacity=".6"/>`; } break; }
+      case 'estanteria': case 'comoda': { const n = Math.max(2, Math.round(w / 45)); for (let i = 1; i < n; i++) { const xx = x0 + (w / n) * i; o += `<line x1="${xx}" y1="${y0}" x2="${xx}" y2="${-y0}" ${st} stroke-opacity=".6"/>`; } break; }
       case 'chimenea': o += R(x0 + 12, y0 + 8, w - 24, h - 18, 3, `fill="#f97316" fill-opacity=".22" stroke="#ea580c" stroke-width="${sw}"`); break;
       case 'cuna': o += R(x0 + 6, y0 + 6, w - 12, h - 12, 6, st) + `<line x1="${x0 + 6}" y1="${y0 + 26}" x2="${-x0 - 6}" y2="${y0 + 26}" ${st}/>`; break;
       case 'sillaOficina': o += `<circle r="${Math.min(w, h) * 0.35}" ${st}/>` + R(x0 + 6, y0 + 2, w - 12, h * 0.2, 4, st); break;
@@ -501,12 +782,15 @@ const Plan = (() => {
 
   function symShape(y, s, th) {
     const px = (v) => v / s, d = SYMBOLS[y.kind] || SYMBOLS.enchufe, col = SYM_GROUPS[d.group].color, r = px(9);
+    const mcHex = y.mechCustomHex || (y.mechColor && MECH_COLORS[y.mechColor]?.hex) || '';
+    const gangs = Math.max(1, num(y.gangs, y.kind === 'enchufe2' ? 2 : 1));
     let o = '';
     if (d.wall) { const a = ((y.angle || 0) * Math.PI) / 180; o += `<line x1="0" y1="0" x2="${-Math.cos(a) * 8}" y2="${-Math.sin(a) * 8}" stroke="${col}" stroke-width="${px(2)}"/>`; }
     if (y.kind === 'luz') {
       o += `<circle r="${r}" fill="${th.bg}" stroke="${col}" stroke-width="${px(2)}"/><path d="M${-r * 0.7} ${-r * 0.7} L${r * 0.7} ${r * 0.7} M${r * 0.7} ${-r * 0.7} L${-r * 0.7} ${r * 0.7}" stroke="${col}" stroke-width="${px(2)}"/>`;
+      if (mcHex && y.mechColor && y.mechColor !== 'blanco') o += `<circle r="${r * 0.34}" fill="${mcHex}" stroke="${th.bg}" stroke-width="${px(0.9)}"/>`;
     } else if (y.kind === 'foco') {
-      o += `<circle r="${r * 0.75}" fill="${th.bg}" stroke="${col}" stroke-width="${px(2)}"/><circle r="${r * 0.3}" fill="${col}"/>`;
+      o += `<circle r="${r * 0.75}" fill="${th.bg}" stroke="${col}" stroke-width="${px(2)}"/><circle r="${r * 0.3}" fill="${mcHex && y.mechColor && y.mechColor !== 'blanco' ? mcHex : col}"/>`;
     } else if (d.riser) {
       const rr = px(11.5);
       o += `<circle r="${rr}" fill="${th.bg}" stroke="${col}" stroke-width="${px(2.2)}"/><circle r="${rr * 0.68}" fill="${col}"/><text text-anchor="middle" dominant-baseline="central" font-size="${px(6.8)}" font-weight="800" fill="#fff" pointer-events="none">${esc(d.g)}</text>`;
@@ -514,7 +798,16 @@ const Plan = (() => {
       const hs = px(10.5);
       o += `<rect x="${-hs}" y="${-hs}" width="${hs * 2}" height="${hs * 2}" rx="${px(2)}" fill="${th.bg}" stroke="${col}" stroke-width="${px(2.2)}"/><rect x="${-hs * 0.72}" y="${-hs * 0.72}" width="${hs * 1.44}" height="${hs * 1.44}" fill="${col}"/><text text-anchor="middle" dominant-baseline="central" font-size="${px(7)}" font-weight="800" fill="#fff" pointer-events="none">${esc(d.g)}</text>`;
     } else {
-      o += `<circle r="${r}" fill="${col}" stroke="${th.bg}" stroke-width="${px(1.5)}"/><text text-anchor="middle" dominant-baseline="central" font-size="${px(d.g.length > 1 ? 7.5 : 9.5)}" font-weight="800" fill="#fff" pointer-events="none">${esc(d.g)}</text>`;
+      const ringStroke = mcHex && y.mechColor && y.mechColor !== 'blanco' ? mcHex : th.bg;
+      const ringW = mcHex && y.mechColor && y.mechColor !== 'blanco' ? px(2.3) : px(1.5);
+      let badgeTxt = d.g;
+      if (['interruptor', 'conmutador'].includes(y.kind) && y.mechMode === 'tecla2') badgeTxt = d.g + '2';
+      else if (['interruptor', 'conmutador'].includes(y.kind) && y.mechMode === 'regulable') badgeTxt = 'DM';
+      else if (y.kind === 'enchufe' && gangs > 1) badgeTxt = 'E' + gangs;
+      o += `<circle r="${r}" fill="${col}" stroke="${ringStroke}" stroke-width="${ringW}"/><text text-anchor="middle" dominant-baseline="central" font-size="${px(badgeTxt.length > 1 ? 7.3 : 9.5)}" font-weight="800" fill="#fff" pointer-events="none">${esc(badgeTxt)}</text>`;
+      if (gangs > 1 && y.kind !== 'enchufe2') {
+        o += `<text x="${r * 0.92}" y="${-r * 0.78}" text-anchor="middle" font-size="${px(7.2)}" font-weight="800" fill="${th.text}" paint-order="stroke" stroke="${th.bg}" stroke-width="${px(2.5)}" pointer-events="none">×${gangs}</text>`;
+      }
     }
     if (s > 1.1) o += `<text y="${r + px(9)}" text-anchor="middle" font-size="${px(8.5)}" fill="${th.text}" opacity=".75" pointer-events="none" paint-order="stroke" stroke="${th.bg}" stroke-width="${px(3)}">h${Math.round(y.height || 0)}</text>`;
     return o;
@@ -543,8 +836,10 @@ const Plan = (() => {
 
   function openingShape(o, g, s, th) {
     const px = (v) => v / s, hw = o.width / 2, ht = g.thick / 2, c = th.opening;
+    const fCol = o.frameColor || c;
+    const dCol = o.doorStyle === 'cristal' ? '#38bdf8' : (o.doorColor || c);
     let inner = `<rect x="${-hw}" y="${-ht - px(2)}" width="${o.width}" height="${g.thick + px(4)}" fill="${th.bg}"/>`;
-    const jamb = `<path d="M${-hw} ${-ht} V${ht} M${hw} ${-ht} V${ht}" stroke="${c}" stroke-width="${px(1.5)}"/>`;
+    const jamb = `<path d="M${-hw} ${-ht} V${ht} M${hw} ${-ht} V${ht}" stroke="${fCol}" stroke-width="${px(1.8)}"/>`;
     if (o.type === 'door') {
       inner += jamb;
       const sd = o.side || 1, y0 = sd * ht;
@@ -552,26 +847,27 @@ const Plan = (() => {
       const leaf = (hx, ox, len) => {
         const sweep = ((hx > ox) !== (sd < 0)) ? 1 : 0;
         const dir = ox > hx ? 1 : -1;
-        // Ángulo animado en 2D: 0 = cerrada (a lo largo del hueco), 1 = abierta 90°
         const ang = (Math.PI / 2) * (0.15 + aOpen * 0.85);
         const ex = hx + Math.cos(ang) * len * dir, ey = y0 + Math.sin(ang) * len * sd;
-        return `<path d="M${hx} ${y0} L${ex} ${ey}" stroke="${c}" stroke-width="${px(2.4)}"/>
+        const hasCustom = !!(o.doorColor || o.doorStyle === 'cristal');
+        const halo = hasCustom ? `<path d="M${hx} ${y0} L${ex} ${ey}" stroke="${c}" stroke-width="${px(4.2)}" stroke-linecap="round"/>` : '';
+        return `${halo}<path d="M${hx} ${y0} L${ex} ${ey}" stroke="${dCol}" stroke-width="${px(2.6)}" stroke-linecap="round"/>
           <path d="M${hx} ${y0 + sd * len} A${len} ${len} 0 0 ${sweep} ${ox} ${y0}" fill="none" stroke="${c}" stroke-width="${px(1)}" stroke-dasharray="${px(4)} ${px(3)}"/>`;
       };
       if (o.kind === 'corredera') {
         const yy = sd > 0 ? ht + px(1) : -ht - px(1) - 4;
         const shift = aOpen * o.width * 0.75 * (o.hinge === 'right' ? 1 : -1);
-        inner += `<rect x="${(o.hinge === 'right' ? -hw + o.width * 0.15 : -hw - o.width * 0.15) + shift}" y="${yy}" width="${o.width}" height="4" fill="${th.furnFill}" stroke="${c}" stroke-width="${px(1.5)}"/>`;
+        inner += `<rect x="${(o.hinge === 'right' ? -hw + o.width * 0.15 : -hw - o.width * 0.15) + shift}" y="${yy}" width="${o.width}" height="4.5" fill="${o.doorColor || th.furnFill}" stroke="${c}" stroke-width="${px(1.4)}"/>`;
       } else if (o.kind === 'correderaDoble') {
-        inner += `<rect x="${-hw}" y="${-ht}" width="${o.width}" height="${g.thick}" fill="${th.glass}" stroke="${c}" stroke-width="${px(1.3)}"/>
-          <line x1="${-hw + aOpen * hw * 0.6}" y1="${-ht / 3}" x2="${px(6) + aOpen * hw * 0.6}" y2="${-ht / 3}" stroke="${c}" stroke-width="${px(1.5)}"/>
-          <line x1="${-px(6) - aOpen * hw * 0.6}" y1="${ht / 3}" x2="${hw - aOpen * hw * 0.6}" y2="${ht / 3}" stroke="${c}" stroke-width="${px(1.5)}"/>`;
+        inner += `<rect x="${-hw}" y="${-ht}" width="${o.width}" height="${g.thick}" fill="${th.glass}" stroke="${fCol}" stroke-width="${px(1.3)}"/>
+          <line x1="${-hw + aOpen * hw * 0.6}" y1="${-ht / 3}" x2="${px(6) + aOpen * hw * 0.6}" y2="${-ht / 3}" stroke="${dCol}" stroke-width="${px(1.6)}"/>
+          <line x1="${-px(6) - aOpen * hw * 0.6}" y1="${ht / 3}" x2="${hw - aOpen * hw * 0.6}" y2="${ht / 3}" stroke="${dCol}" stroke-width="${px(1.6)}"/>`;
       } else if (o.kind === 'doble') {
         inner += leaf(-hw, 0, hw) + leaf(hw, 0, hw);
       } else if (o.kind === 'balconera') {
-        inner += `<rect x="${-hw}" y="${-ht}" width="${o.width}" height="${g.thick}" fill="${th.glass}" stroke="${c}" stroke-width="${px(1.2)}"/>` + leaf(-hw, 0, hw) + leaf(hw, 0, hw);
+        inner += `<rect x="${-hw}" y="${-ht}" width="${o.width}" height="${g.thick}" fill="${th.glass}" stroke="${fCol}" stroke-width="${px(1.2)}"/>` + leaf(-hw, 0, hw) + leaf(hw, 0, hw);
       } else if (o.kind === 'garaje') {
-        inner += `<rect x="${-hw}" y="${-ht}" width="${o.width}" height="${g.thick}" fill="${aOpen > 0.5 ? 'transparent' : th.furnFill}" stroke="${c}" stroke-width="${px(1.8)}" ${aOpen > 0.5 ? `stroke-dasharray="${px(5)} ${px(4)}"` : ''}/>`;
+        inner += `<rect x="${-hw}" y="${-ht}" width="${o.width}" height="${g.thick}" fill="${aOpen > 0.5 ? 'transparent' : (o.doorColor || th.furnFill)}" stroke="${c}" stroke-width="${px(1.8)}" ${aOpen > 0.5 ? `stroke-dasharray="${px(5)} ${px(4)}"` : ''}/>`;
         const segs = Math.max(4, Math.round(o.width / 45));
         if (aOpen < 0.5) for (let i = 1; i < segs; i++) { const xx = -hw + (o.width / segs) * i; inner += `<line x1="${xx}" y1="${-ht}" x2="${xx}" y2="${ht}" stroke="${c}" stroke-width="${px(1)}"/>`; }
         inner += `<line x1="${-hw}" y1="${sd * (ht + 12)}" x2="${hw}" y2="${sd * (ht + 12)}" stroke="${c}" stroke-width="${px(1)}" stroke-dasharray="${px(5)} ${px(3)}"/>
@@ -580,7 +876,8 @@ const Plan = (() => {
       } else if (o.kind === 'blindada') {
         const hx = o.hinge === 'right' ? hw : -hw;
         const dir = hx < 0 ? 1 : -1, ang = (Math.PI / 2) * (0.15 + aOpen * 0.85);
-        inner += `<path d="M${hx} ${y0} L${hx + Math.cos(ang) * o.width * dir} ${y0 + Math.sin(ang) * o.width * sd}" stroke="${c}" stroke-width="${px(4)}"/>
+        inner += `<path d="M${hx} ${y0} L${hx + Math.cos(ang) * o.width * dir} ${y0 + Math.sin(ang) * o.width * sd}" stroke="${c}" stroke-width="${px(4.8)}"/>
+          <path d="M${hx} ${y0} L${hx + Math.cos(ang) * o.width * dir} ${y0 + Math.sin(ang) * o.width * sd}" stroke="${dCol}" stroke-width="${px(3.2)}"/>
           <path d="M${hx} ${y0 + sd * o.width} A${o.width} ${o.width} 0 0 ${((hx > -hx) !== (sd < 0)) ? 1 : 0} ${-hx} ${y0}" fill="none" stroke="${c}" stroke-width="${px(1.1)}" stroke-dasharray="${px(4)} ${px(3)}"/>`;
       } else if (o.kind !== 'hueco') {
         const hx = o.hinge === 'right' ? hw : -hw;
@@ -588,8 +885,8 @@ const Plan = (() => {
       }
     } else {
       const aWin = sim2d.windows || 0, aShut = sim2d.shutters || 0;
-      inner += `<rect x="${-hw}" y="${-ht}" width="${o.width}" height="${g.thick}" fill="${aShut > 0.5 && o.shutter && o.shutter !== 'none' ? '#64748b' : th.glass}" stroke="${c}" stroke-width="${px(1.3)}"/>
-        <line x1="${-hw}" y1="0" x2="${hw}" y2="0" stroke="${c}" stroke-width="${px(1)}"/>`;
+      inner += `<rect x="${-hw}" y="${-ht}" width="${o.width}" height="${g.thick}" fill="${aShut > 0.5 && o.shutter && o.shutter !== 'none' ? '#64748b' : th.glass}" stroke="${fCol}" stroke-width="${px(1.4)}"/>
+        <line x1="${-hw}" y1="0" x2="${hw}" y2="0" stroke="${fCol}" stroke-width="${px(1)}"/>`;
       const sd = o.side || 1, y0 = sd * ht;
       if (o.kind === 'corredera') {
         inner += `<line x1="${-hw}" y1="${-ht / 3}" x2="${px(4)}" y2="${-ht / 3}" stroke="${c}" stroke-width="${px(1)}"/><line x1="${-px(4)}" y1="${ht / 3}" x2="${hw}" y2="${ht / 3}" stroke="${c}" stroke-width="${px(1)}"/>`;
@@ -697,8 +994,10 @@ const Plan = (() => {
         }
       });
     }
-    // Mobiliario (con textura + animación de cajones/puertas de cocina en 2D)
-    vis.filter((e) => e.type === 'furn').forEach((f) => {
+    // Mobiliario ordenado por capa vertical (alfombra -> silla bajo mesa -> mesa -> TV/lámpara sobremesa -> lámpara techo)
+    const visFurn = vis.filter((e) => e.type === 'furn').slice().sort((a, b) => furnStackRank(a) - furnStackRank(b));
+    const tuckedGhosts = [];
+    visFurn.forEach((f, idx) => {
       let extra = '';
       if (f.texture && f.texture !== 'liso') {
         extra += `<rect x="${-f.w / 2}" y="${-f.h / 2}" width="${f.w}" height="${f.h}" fill="url(#tex-${f.texture})" pointer-events="none"/>`;
@@ -707,10 +1006,20 @@ const Plan = (() => {
         const pull = 34 * sim2d.kitchen;
         extra += `<rect x="${-f.w / 2 + 3}" y="${f.h / 2}" width="${f.w - 6}" height="${pull}" fill="#f97316" fill-opacity=".22" stroke="#ea580c" stroke-width="${px(1.3)}" stroke-dasharray="${px(4)} ${px(3)}" pointer-events="none"/>`;
       }
-      if (sim2d.lights && f.kind === 'espejoLed' && Obra.isElementLive(f, list)) {
-        extra += `<ellipse cx="0" cy="0" rx="${f.w * 0.7}" ry="${f.w * 0.45}" fill="url(#lightGlow2d)" pointer-events="none"/>`;
+      if (sim2d.lights && LIGHT_FURN_SET.has(f.kind) && Obra.isElementLive(f, list)) {
+        const rx = Math.max(55, f.w * 0.95), ry = Math.max(55, (f.kind === 'espejoLed' || f.kind === 'carrilMagnetico' ? f.w * 0.55 : f.h * 0.95));
+        extra += `<ellipse cx="0" cy="0" rx="${rx}" ry="${ry}" fill="url(#lightGlow2d)" pointer-events="none"/>`;
       }
       out += `<g data-id="${f.id}" transform="translate(${f.x} ${f.y}) rotate(${f.angle || 0})">${furnShape(f, s, th)}${extra}</g>`;
+      // Si este mueble (ej. silla o taburete) queda oculto debajo de otro superior (ej. mesa o isla), dibujar silueta discontinua encima
+      const myRank = furnStackRank(f);
+      if (myRank < 0.2 && f.kind !== 'alfombra' && f.kind !== 'ducha' && f.kind !== 'piscina') {
+        const covered = visFurn.slice(idx + 1).some((top) => furnStackRank(top) > myRank && furnBoxesOverlap(f, top));
+        if (covered) tuckedGhosts.push(f);
+      }
+    });
+    tuckedGhosts.forEach((f) => {
+      out += `<g transform="translate(${f.x} ${f.y}) rotate(${f.angle || 0})" pointer-events="none">${furnShape(f, s, th, { ghostUnder: true, noLabel: true })}</g>`;
     });
     // Etiquetas de habitaciones
     vis.filter((e) => e.type === 'room' && e.points.length >= 3).forEach((r) => {
@@ -1942,8 +2251,8 @@ const Plan = (() => {
     if (pui.snap) along = Math.round(along / pui.grid) * pui.grid;
     along = clamp(along, width / 2, h.L - width / 2);
     return isDoor
-      ? { type: 'door', wallId: h.w.id, t: along / h.L, width, height: 210, kind: 'abatible', hinge: 'left', side: h.side, note: '' }
-      : { type: 'window', wallId: h.w.id, t: along / h.L, width, height: 120, sill: 90, kind: 'corredera', note: '' };
+      ? { type: 'door', wallId: h.w.id, t: along / h.L, width, height: 210, kind: 'abatible', hinge: 'left', side: h.side, doorColor: pui.doorColor || '', doorStyle: pui.doorStyle || 'lisa', frameColor: pui.doorColor || '', handleColor: '#18181b', note: '' }
+      : { type: 'window', wallId: h.w.id, t: along / h.L, width, height: 120, sill: 90, kind: 'corredera', frameColor: pui.doorColor || '', note: '' };
   }
   function segIntersect(ax, ay, bx, by, cx, cy, dx, dy) {
     const rX = bx - ax, rY = by - ay, sX = dx - cx, sY = dy - cy;
@@ -2670,13 +2979,41 @@ const Plan = (() => {
         pushUndo();
         if (placing.t === 'furn') {
           const q = snap(p), d = placing.def;
-          const item = { id: uid(), type: 'furn', kind: d.kind, name: d.name, w: d.w, h: d.h, h3d: d.h3d || 0, z0: d.z0 || 0, x: q.x, y: q.y, angle: placing.angle || 0, note: '' };
+          let ang = placing.angle || 0;
+          if (!placing.angle && ['tvPared', 'alistonado', 'cabecero', 'espejoLed', 'armario', 'armarioCorredera', 'armarioVitrina', 'aparador', 'muebleTvBajo'].includes(d.kind)) {
+            const wf = wallFaceSnap(p);
+            if (wf) ang = ((Math.round((wf.angle - 90) / 90) * 90) % 360 + 360) % 360;
+          }
+          const item = {
+            id: uid(), type: 'furn', kind: d.kind, name: d.name,
+            w: d.w, h: d.h, h3d: d.h3d || 0, z0: d.z0 || 0,
+            x: q.x, y: q.y, angle: ang,
+            frontColor: d.frontColor || '',
+            doorType: d.doorType, doorFinish: d.doorFinish, innerLed: d.innerLed,
+            tvInches: d.tvInches, tvScreen: d.tvScreen, ambilight: d.ambilight,
+            lightTemp: d.lightTemp, autoOnTop: d.autoOnTop,
+            note: '',
+          };
           if (d.sections) { item.sections = clone(d.sections).map((s) => Object.assign(s, { id: uid() })); item.plinth = d.plinth ?? 10; item.handleType = d.handleType || 'gola'; item.frontColor = d.frontColor || '#f1ede6'; }
-          resolveWallCollision(item);
+          if (!['lamparaColgante', 'lamparaGlobo', 'lamparaArana', 'ventiladorTecho', 'carrilMagnetico'].includes(item.kind)) {
+            resolveWallCollision(item);
+          }
+          autoPlaceOnSurface(item);
           els().push(item);
         } else {
           const q = symPlacement(p);
-          els().push({ id: uid(), type: 'sym', kind: placing.kind, x: q.x, y: q.y, angle: q.angle, height: SYMBOLS[placing.kind].h, note: '' });
+          const sk = placing.kind;
+          const isSw = ['interruptor', 'conmutador', 'persiana'].includes(sk);
+          const isSock = ['enchufe', 'enchufe2', 'enchufeEnc', 'enchufeUsb', 'tv', 'red'].includes(sk);
+          els().push({
+            id: uid(), type: 'sym', kind: sk, x: q.x, y: q.y, angle: q.angle, height: SYMBOLS[sk].h,
+            mechColor: pui.mechColor || 'blanco',
+            mechMode: isSw ? (pui.mechMode || 'tecla1') : undefined,
+            gangs: isSock ? (sk === 'enchufe2' ? Math.max(2, pui.socketGangs || 2) : (pui.socketGangs || 1)) : 1,
+            socketType: isSock ? (sk === 'enchufeUsb' ? 'usb' : (pui.socketType || 'schuko')) : undefined,
+            show3dWall: true,
+            note: '',
+          });
         }
         Store.save(); syncUndo(); requestRender();
         break;
@@ -2708,7 +3045,7 @@ const Plan = (() => {
     if (t && linkSwitchId) {
       const sw = byId(linkSwitchId);
       const tg = byId(t.dataset.id);
-      if (sw && tg && ((tg.type === 'sym' && ['luz', 'foco', 'tiraLed', 'aplique'].includes(tg.kind)) || (tg.type === 'furn' && tg.kind === 'espejoLed'))) {
+      if (sw && tg && ((tg.type === 'sym' && ['luz', 'foco', 'tiraLed', 'aplique'].includes(tg.kind)) || (tg.type === 'furn' && LIGHT_FURN_SET.has(tg.kind)))) {
         pushUndo();
         if (!Array.isArray(sw.switchTargets)) sw.switchTargets = [];
         const ix = sw.switchTargets.indexOf(tg.id);
@@ -2725,8 +3062,28 @@ const Plan = (() => {
       }
     }
     if (t) {
-      const id = t.dataset.id, el = byId(id);
+      let id = t.dataset.id, el = byId(id);
       if (!el) return;
+      // Selección inteligente cuando varios muebles se superponen (ej. silla metida debajo de una mesa, lámpara sobre mesita o sofá sobre alfombra)
+      if (el.type === 'furn' && !multiMode && !e.shiftKey) {
+        const stackHits = els().filter((x) => x.type === 'furn' && layerOn(x, pui.layers) && pointInFurn(p, x, 2))
+          .sort((a, b) => (a.w * a.h) - (b.w * b.h));
+        if (stackHits.length > 1) {
+          if (e.altKey && sel && stackHits.some((x) => x.id === sel)) {
+            const curIdx = stackHits.findIndex((x) => x.id === sel);
+            el = stackHits[(curIdx + 1) % stackHits.length];
+            id = el.id;
+          } else if (sel && stackHits.some((x) => x.id === sel)) {
+            // Si ya teníamos seleccionado uno de los muebles en este punto (ej. la silla o la mesa), conservarlo para arrastrarlo con comodidad
+            el = byId(sel);
+            id = el.id;
+          } else {
+            // Al primer clic, priorizar el mueble más específico/pequeño bajo el puntero (la silla bajo la mesa, la lámpara sobre la mesita) frente a alfombras/mesas grandes
+            el = stackHits[0];
+            id = el.id;
+          }
+        }
+      }
       if (e.shiftKey || multiMode) {
         if (multiSel.size === 0 && sel && sel !== id) multiSel.add(sel);
         if (multiSel.has(id)) multiSel.delete(id); else multiSel.add(id);
@@ -2874,7 +3231,10 @@ const Plan = (() => {
         case 'furn': {
           const prevPt = { x: el.x, y: el.y };
           el.x = o.x + dx; el.y = o.y + dy;
-          if (!e.altKey) resolveWallCollision(el, prevPt);
+          if (!e.altKey && !['lamparaColgante', 'lamparaGlobo', 'lamparaArana', 'ventiladorTecho', 'carrilMagnetico'].includes(el.kind)) {
+            resolveWallCollision(el, prevPt);
+          }
+          autoPlaceOnSurface(el);
           break;
         }
         default: el.x = o.x + dx; el.y = o.y + dy;
@@ -3340,7 +3700,16 @@ const Plan = (() => {
       case 'width': if (n > 0) { el.width = n; const w = byId(el.wallId); if (w) { const L = wlen(w); el.width = Math.min(n, L); el.t = clamp(el.t * L, el.width / 2, L - el.width / 2) / L; } } return;
       case 'angle': if (Number.isFinite(n)) el.angle = ((n % 360) + 360) % 360; return;
       case 'thick': case 'height': case 'sill': case 'w': case 'h': case 'h3d': case 'z0': case 'plinth': case 'watts': case 'size': case 'ceiling':
-        if (Number.isFinite(n) && n >= 0) el[k] = k === 'w' && el.type === 'furn' ? clamp(n, 10, 600) : n; return;
+        if (Number.isFinite(n) && n >= 0) {
+          el[k] = k === 'w' && el.type === 'furn' ? clamp(n, 10, 600) : n;
+          if (k === 'z0') el.z0Manual = true;
+        }
+        return;
+      case 'doorCount': el.doorCount = Number.isFinite(n) && n > 0 ? clamp(Math.round(n), 1, 8) : 0; return;
+      case 'tvInches': el.tvInches = Number.isFinite(n) ? clamp(Math.round(n), 0, 110) : 65; return;
+      case 'gangs': el.gangs = Number.isFinite(n) && n >= 1 ? clamp(Math.round(n), 1, 5) : 1; return;
+      case 'innerLed': case 'ambilight': case 'show3dWall': el[k] = v === true || v === 'true'; return;
+      case 'mechColor': el.mechColor = v; el.mechCustomHex = ''; return;
       case 'x': case 'y': case 'offset': case 'camAngle': if (Number.isFinite(n)) el[k] = n; return;
       case 'showCone': el.showCone = v === true || v === 'true'; return;
       case 'diaryId': {
@@ -3397,6 +3766,7 @@ const Plan = (() => {
     else if (tool === 'sym') h += symLibrary();
     else if (tool === 'duct') h += ductToolOpts() + summary();
     else if (tool === 'sketch') h += sketchToolOpts() + summary();
+    else if (tool === 'door' || tool === 'window') h += doorToolOpts() + summary();
     else if (tool === 'wall' || tool === 'wallrect') h += wallToolOpts() + summary();
     else h += summary();
     panel.innerHTML = h;
@@ -3479,6 +3849,19 @@ const Plan = (() => {
     </div>`;
   }
 
+  function doorToolOpts() {
+    const isDoor = tool === 'door';
+    return `<div class="psec"><h4>${icon(isDoor ? 'door' : 'window', 16)} ${isDoor ? 'Acabado por defecto de puertas' : 'Acabado de carpintería'}</h4>
+      <div class="pf full"><span>Color al colocar</span>
+        <div class="swatches">
+          ${DOOR_COLORS.map((c) => `<button type="button" class="sw ${pui.doorColor === c.id ? 'on' : ''}" style="--c:${c.id}" title="${esc(c.label)}" data-a="pickDefDoorCol" data-c="${c.id}"></button>`).join('')}
+        </div>
+      </div>
+      ${isDoor ? `<label class="pf full"><span>Diseño de hoja</span><select data-wo="doorStyle">${Object.entries(DOOR_STYLES).map(([k, l]) => `<option value="${k}" ${(pui.doorStyle || 'lisa') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
+      <p class="phint">${icon('hint', 14)} Toca cualquier muro para insertar la ${isDoor ? 'puerta' : 'ventana'}. Una vez colocada puedes personalizar marco, manilla, cristal o aplicar el color a toda la planta.</p>
+    </div>`;
+  }
+
   function wallToolOpts() {
     return `<div class="psec"><h4>${icon('wall', 16)} Opciones de muro</h4>
       <div class="chips">${[7, 10, 12, 15, 20, 25, 30].map((t) => `<button class="chip ${pui.wallThick === t ? 'on' : ''}" data-a="wthick" data-v="${t}">${t} cm</button>`).join('')}</div>
@@ -3504,8 +3887,8 @@ const Plan = (() => {
     }).join('')}</div>`;
     const allItems = FURN.map((f, i) => ({ f, i })).filter(({ f }) => !q || f.name.toLowerCase().includes(q) || (f.cat || '').includes(q));
     const orderedCats = isExt
-      ? ['exterior', 'salon', 'cocina', 'bano', 'dormitorio', 'estructura']
-      : ['cocina', 'bano', 'salon', 'dormitorio', 'estructura', 'exterior'];
+      ? ['exterior', 'iluminacion', 'salon', 'cocina', 'bano', 'dormitorio', 'estructura']
+      : ['salon', 'iluminacion', 'dormitorio', 'cocina', 'bano', 'estructura', 'exterior'];
     const catMap = Object.fromEntries(FURN_CATS.map((c) => [c.id, c]));
     let body = '';
     if (furnCat !== 'all') {
@@ -3530,11 +3913,23 @@ const Plan = (() => {
 
   function symLibrary() {
     const th = T();
-    return `<div class="psec"><h4>${icon('bolt', 16)} Instalaciones</h4><p class="phint">Los elementos de pared se pegan automáticamente al muro más cercano. Cada punto guarda su altura desde el suelo.</p></div>
+    return `<div class="psec">
+        <h4>${icon('bolt', 16)} Instalaciones y mecanismos 3D</h4>
+        <div class="pf full" style="margin-bottom:6px"><span>Serie / Color al colocar (interruptores y enchufes)</span>
+          <div class="swatches">
+            ${Object.entries(MECH_COLORS).map(([k, m]) => `<button type="button" class="sw ${(pui.mechColor || 'blanco') === k ? 'on' : ''}" style="--c:${m.hex}" title="${esc(m.label)}" data-a="pickDefMechCol" data-c="${k}"></button>`).join('')}
+          </div>
+        </div>
+        <div class="pgrid">
+          <label class="pf"><span>Modo interruptor</span><select data-wo="mechMode">${Object.entries(SWITCH_MODES).map(([k, l]) => `<option value="${k}" ${(pui.mechMode || 'tecla1') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+          <label class="pf"><span>Marco enchufes</span><select data-wo="socketGangs">${Object.entries(GANG_OPTS).map(([k, l]) => `<option value="${k}" ${String(pui.socketGangs || 1) === String(k) ? 'selected' : ''}>${k} elem.</option>`).join('')}</select></label>
+        </div>
+        <p class="phint">Los mecanismos de pared se pegan al muro automáticamente y se ven con su color, teclas y marcos reales en el plano 3D.</p>
+      </div>
       ${Object.entries(SYM_GROUPS).map(([gk, g]) => `<div class="psec"><h5 style="--c:${g.color}"><i class="dot"></i>${g.label}</h5>
         <div class="sym-list">${Object.entries(SYMBOLS).filter(([, d]) => d.group === gk).map(([k, d]) => `
           <button class="sym-item ${placing && placing.kind === k ? 'active' : ''}" data-a="pickSym" data-k="${k}">
-            <svg viewBox="-12 -12 24 24" width="26" height="26">${symShape({ kind: k, angle: 0, height: d.h }, 1, th).replace(/<line[^>]*\/>/, '')}</svg>
+            <svg viewBox="-12 -12 24 24" width="26" height="26">${symShape({ kind: k, angle: 0, height: d.h, mechColor: pui.mechColor, mechMode: pui.mechMode, gangs: pui.socketGangs }, 1, th).replace(/<line[^>]*\/>/, '')}</svg>
             <span>${d.label}</span><small>${d.h ? 'h ' + d.h : ''}</small></button>`).join('')}</div></div>`).join('')}`;
   }
 
@@ -3610,24 +4005,89 @@ const Plan = (() => {
       case 'door': case 'window': {
         const w = byId(el.wallId), L = w ? wlen(w) : 0, pos = el.t * L - el.width / 2;
         const isDoor = el.type === 'door';
-        return head(isDoor ? 'door' : 'window', isDoor ? 'Puerta' : 'Ventana', (isDoor ? DOOR_KINDS : WIN_KINDS)[el.kind] || '') + `<div class="psec"><div class="pgrid">
-          ${F.sel('Tipo', 'kind', el.kind, isDoor ? DOOR_KINDS : WIN_KINDS, true)}
-          ${isDoor ? '' : F.sel('Persiana', 'shutter', el.shutter || 'none', SHUTTER_KINDS, true)}
-          ${F.num('Ancho', 'width', el.width)}${F.num('Alto', 'height', el.height)}
-          ${isDoor ? '' : F.num('Antepecho (desde suelo)', 'sill', el.sill || 0)}
-          ${F.num('Distancia al inicio', 'pos', pos)}
-        </div>
-        <div class="pinfos">${F.info('Distancia al final del muro', fmtLenU(L - pos - el.width))}${F.info('Longitud del muro', fmtLenU(L))}${isDoor ? '' : F.info('Altura del dintel', fmtLenU((el.sill || 0) + (el.height || 0)))}${F.info('Superficie del hueco', fmtNum((el.width * (el.height || 0)) / 10000) + ' m²')}</div>
-        ${isDoor ? `<div class="pactions"><button class="btn sm" data-a="hinge">${icon('flip', 14)} Cambiar bisagra</button><button class="btn sm" data-a="flip">${icon('rotate', 14)} Abrir hacia el otro lado</button></div>`
-          : `<div class="pactions"><button class="btn sm" data-a="flip">${icon('rotate', 14)} Invertir lado apertura / persiana</button></div>`}
-        ${F.area('Notas', 'note', el.note, 'Modelo, color, manilla, persiana…')}</div>
-        ${actions(B.dup, B.del)}`;
+        const curDoorCol = el.doorColor || (el.kind === 'blindada' ? '#7c2d12' : '#c49060');
+        const curFrameCol = el.frameColor || (isDoor ? curDoorCol : '#334155');
+        return head(isDoor ? 'door' : 'window', isDoor ? 'Puerta' : 'Ventana', (isDoor ? DOOR_KINDS : WIN_KINDS)[el.kind] || '') + `<div class="psec">
+          <div class="pgrid">
+            ${F.sel('Tipo', 'kind', el.kind, isDoor ? DOOR_KINDS : WIN_KINDS, true)}
+            ${isDoor ? F.sel('Diseño de hoja', 'doorStyle', el.doorStyle || 'lisa', DOOR_STYLES, true) : F.sel('Persiana', 'shutter', el.shutter || 'none', SHUTTER_KINDS, true)}
+            ${F.num('Ancho', 'width', el.width)}${F.num('Alto', 'height', el.height)}
+            ${isDoor ? '' : F.num('Antepecho (desde suelo)', 'sill', el.sill || 0)}
+            ${F.num('Distancia al inicio', 'pos', pos)}
+          </div>
+          <div class="pf full" style="margin-top:8px"><span>${isDoor ? 'Color de puerta' : 'Color de carpintería (PVC / Aluminio)'}</span>
+            <div class="swatches">
+              ${DOOR_COLORS.map((c) => `<button type="button" class="sw ${(isDoor ? curDoorCol : curFrameCol).toLowerCase() === c.id.toLowerCase() ? 'on' : ''}" style="--c:${c.id}" title="${esc(c.label)}" data-a="pickDoorSwatch" data-c="${c.id}"></button>`).join('')}
+            </div>
+          </div>
+          <div class="pgrid" style="margin-top:6px">
+            <label class="pf"><span>${isDoor ? 'Color hoja libre' : 'Color perfil libre'}</span><input type="color" data-p="${isDoor ? 'doorColor' : 'frameColor'}" value="${isDoor ? curDoorCol : curFrameCol}"></label>
+            ${isDoor
+              ? `<label class="pf"><span>Color marco / tapajuntas</span><input type="color" data-p="frameColor" value="${curFrameCol}"></label>
+                 ${F.sel('Acabado manilla / herraje', 'handleColor', el.handleColor || '#18181b', HANDLE_FINISHES, true)}`
+              : ''}
+          </div>
+          <button type="button" class="btn sm" style="margin-top:6px" data-a="applyDoorStyleAll">${icon('copy', 14)} Aplicar acabado a todas las ${isDoor ? 'puertas' : 'ventanas'} de la planta</button>
+          <div class="pinfos" style="margin-top:8px">${F.info('Distancia al final del muro', fmtLenU(L - pos - el.width))}${F.info('Longitud del muro', fmtLenU(L))}${isDoor ? '' : F.info('Altura del dintel', fmtLenU((el.sill || 0) + (el.height || 0)))}${F.info('Superficie del hueco', fmtNum((el.width * (el.height || 0)) / 10000) + ' m²')}</div>
+          ${isDoor ? `<div class="pactions"><button class="btn sm" data-a="hinge">${icon('flip', 14)} Cambiar bisagra</button><button class="btn sm" data-a="flip">${icon('rotate', 14)} Abrir hacia el otro lado</button></div>`
+            : `<div class="pactions"><button class="btn sm" data-a="flip">${icon('rotate', 14)} Invertir lado apertura / persiana</button></div>`}
+          ${F.area('Notas', 'note', el.note, 'Modelo, lacado RAL, manilla, persiana…')}</div>
+          ${actions(B.dup, B.del)}`;
       }
       case 'furn': {
         const st3d = furn3DStyle(el.kind);
         const cirOpts = { '': 'Automático / Ninguno' };
         (S().electrical?.circuits || []).forEach((c) => { cirOpts[c.id] = `${c.code} · ${c.name} (${c.amps}A)`; });
         const isMod = MODULAR_KITCHEN.has(el.kind);
+        const isWardrobe = WARDROBE_SET.has(el.kind);
+        const isTv = TV_SET.has(el.kind);
+        const isLightF = LIGHT_FURN_SET.has(el.kind);
+        const overlaps = furnOverlapsOf(el, els());
+
+        const stackHTML = `<div class="psec">
+          <h4>${icon('layers', 16)} Posición en capas (debajo / encima)</h4>
+          <div class="pgrid">
+            ${F.sel('Orden respecto a otros muebles', 'stackOrder', el.stackOrder ?? 'auto', STACK_LAYERS, true)}
+          </div>
+          <div class="pactions" style="margin-top:6px">
+            <button type="button" class="btn sm" data-a="stackUnder" title="Queda debajo de mesas o encimeras (ej. silla bajo mesa)">↓ Enviar debajo</button>
+            <button type="button" class="btn sm" data-a="stackOver" title="Queda encima de otros muebles (ej. lámpara o TV sobre mueble)">↑ Poner encima</button>
+            <button type="button" class="btn sm" data-a="snapOnTop" title="Ajusta automáticamente la altura Z a la tapa del mueble inferior">Apoyar sobre mueble</button>
+          </div>
+          ${overlaps.length ? `<div style="margin-top:8px">
+            <span class="muted small" style="display:block;margin-bottom:4px">Superpuestos en este punto (toca para cambiar selección):</span>
+            <div class="chips">${overlaps.map((ov) => `<button type="button" class="chip" data-a="selectEl" data-id="${esc(ov.id)}">${esc(ov.name || ov.kind)}</button>`).join('')}</div>
+          </div>` : ''}
+        </div>`;
+
+        const wardrobeHTML = isWardrobe ? `<div class="psec">
+          <h4>${icon('door', 16)} Configuración de puertas de armario</h4>
+          <div class="pgrid">
+            ${F.sel('Tipo de puertas', 'doorType', el.doorType || (el.kind === 'armarioCorredera' ? 'corredera' : el.kind === 'vestidor' ? 'abierto' : 'abatible'), WARDROBE_DOORS, true)}
+            ${F.sel('Acabado de puertas', 'doorFinish', el.doorFinish || 'liso', WARDROBE_FINISHES, true)}
+            ${F.sel('Nº de puertas', 'doorCount', String(el.doorCount || 0), { 0: 'Automático según ancho', 1: '1 puerta', 2: '2 puertas', 3: '3 puertas', 4: '4 puertas', 5: '5 puertas', 6: '6 puertas' })}
+            ${F.sel('Tirador / herraje', 'handleColor', el.handleColor || '#18181b', HANDLE_FINISHES)}
+          </div>
+          <label class="chk small" style="margin-top:6px"><input type="checkbox" data-p="innerLed" ${el.innerLed ? 'checked' : ''}> Tira LED interior en barra y estantes (modo noche 3D)</label>
+        </div>` : '';
+
+        const tvHTML = isTv ? `<div class="psec">
+          <h4>${icon('image', 16)} Televisor / Pantalla 3D</h4>
+          <div class="pgrid">
+            ${F.sel('Modo pantalla en 3D', 'tvScreen', el.tvScreen || 'ambiente', TV_SCREENS, true)}
+            ${el.kind === 'tv' ? F.sel('Tamaño de TV sobre el mueble', 'tvInches', String(el.tvInches ?? 65), { 0: 'Sin TV encima (solo mueble)', 43: '43 pulgadas', 55: '55 pulgadas', 65: '65 pulgadas', 75: '75 pulgadas', 85: '85 pulgadas' }, true) : ''}
+          </div>
+          <label class="chk small" style="margin-top:6px"><input type="checkbox" data-p="ambilight" ${el.ambilight ? 'checked' : ''}> Luz LED trasera Ambilight en pared (modo noche)</label>
+        </div>` : '';
+
+        const lightFurnHTML = isLightF ? `<div class="psec">
+          <h4>${icon('hint', 16)} Luz en 3D y temperatura</h4>
+          <div class="pgrid">
+            ${F.sel('Temperatura de luz', 'lightTemp', el.lightTemp || '2700', Object.fromEntries(Object.entries(LIGHT_TEMPS).map(([k, v]) => [k, v.label])), true)}
+          </div>
+          <p class="phint">Puedes vincular esta lámpara a cualquier interruptor o conmutador de pared y encenderla en el modo Noche 3D.</p>
+        </div>` : '';
+
         const secs = Array.isArray(el.sections) ? el.sections : [];
         const modH = el.h3d || st3d.h, plinth = el.plinth ?? (el.z0 > 0 ? 0 : 10), usedH = secs.reduce((a, s) => a + num(s.h, 0), 0);
         const modHTML = isMod ? `<div class="psec">
@@ -3653,7 +4113,7 @@ const Plan = (() => {
         return head('sofa', esc(el.name || 'Mueble'), `${r1(el.w)} × ${r1(el.h)} cm`) + `<div class="psec">
           ${F.text('Nombre', 'name', el.name)}
           <div class="pgrid">
-            ${F.num('Ancho (10-300)', 'w', el.w)}${F.num('Fondo', 'h', el.h)}
+            ${F.num('Ancho (10-600)', 'w', el.w)}${F.num('Fondo', 'h', el.h)}
             ${F.num('Altura 3D', 'h3d', el.h3d || st3d.h)}${F.num('Elevación suelo (Z)', 'z0', el.z0 ?? st3d.z0 ?? 0)}
             <label class="pf"><span>Color / acabado</span><input type="color" data-p="frontColor" value="${el.frontColor || st3d.c || '#f1ede6'}"></label>
             ${F.sel('Textura / material', 'texture', el.texture || 'liso', TEXTURES, true)}
@@ -3661,7 +4121,7 @@ const Plan = (() => {
             ${F.sel('Circuito eléctrico', 'circuitId', el.circuitId || '', cirOpts, true)}
           </div>
           ${F.area('Notas', 'note', el.note, 'Modelo, medidas a medida, acabado…')}</div>
-          ${modHTML}
+          ${wardrobeHTML}${tvHTML}${lightFurnHTML}${stackHTML}${modHTML}
           ${actions(B.rot, B.dup, B.del)}`;
       }
       case 'sym': {
@@ -3673,9 +4133,44 @@ const Plan = (() => {
         const live = Obra.isElementLive(el, els());
         const symRt = el.route || ((el.height ?? d.h ?? 110) >= 195 ? 'techo' : (el.height ?? d.h ?? 110) <= 35 ? 'suelo' : 'pared');
         const routeOpts = {}; Object.entries(DUCT_ROUTES).forEach(([k, r]) => { routeOpts[k] = r.label; });
-        const isSw = ['interruptor', 'conmutador', 'sensorPres'].includes(el.kind);
+        const isSw = ['interruptor', 'conmutador', 'sensorPres', 'persiana'].includes(el.kind);
+        const isWallMech = ['interruptor', 'conmutador', 'persiana', 'enchufe', 'enchufe2', 'enchufeEnc', 'enchufeUsb', 'tv', 'red', 'timbre', 'termostato', 'termostatoZona', 'videoportero'].includes(el.kind);
+        const isSock = ['enchufe', 'enchufe2', 'enchufeEnc', 'enchufeUsb', 'tv', 'red'].includes(el.kind);
+        const isLightSym = ['luz', 'foco', 'tiraLed', 'aplique'].includes(el.kind);
+        const curMechKey = el.mechColor || 'blanco';
+        const curMechHex = el.mechCustomHex || MECH_COLORS[curMechKey]?.hex || '#f8fafc';
         const swTargets = isSw && Array.isArray(el.switchTargets) ? el.switchTargets.map(byId).filter(Boolean) : [];
         const swDoorWarn = isSw ? findDoorBlockedSwitches(els()).find((x) => x.switchId === el.id) : null;
+
+        const mechCustomHTML = isWallMech ? `<div class="psec">
+          <h4>${icon('sliders', 16)} Diseño del mecanismo en 3D</h4>
+          <div class="pf full"><span>Color / Serie (se ve en el plano 3D)</span>
+            <div class="swatches">
+              ${Object.entries(MECH_COLORS).map(([k, m]) => `<button type="button" class="sw ${!el.mechCustomHex && curMechKey === k ? 'on' : ''}" style="--c:${m.hex}" title="${esc(m.label)}" data-a="pickElMechCol" data-c="${k}"></button>`).join('')}
+            </div>
+          </div>
+          <div class="pgrid" style="margin-top:6px">
+            <label class="pf"><span>Color personalizado</span><input type="color" data-p="mechCustomHex" value="${curMechHex}"></label>
+            ${F.sel('Marcos unidos', 'gangs', String(el.gangs || (el.kind === 'enchufe2' ? 2 : 1)), GANG_OPTS)}
+            ${['interruptor', 'conmutador', 'persiana'].includes(el.kind) ? F.sel('Modo / Teclas', 'mechMode', el.mechMode || 'tecla1', SWITCH_MODES, true) : ''}
+            ${isSock ? F.sel('Modelo de enchufe / toma', 'socketType', el.socketType || (el.kind === 'enchufeUsb' ? 'usb' : (el.kind === 'tv' || el.kind === 'red') ? 'multimedia' : 'schuko'), SOCKET_TYPES, true) : ''}
+          </div>
+          <button type="button" class="btn sm" style="margin-top:6px" data-a="applyMechStyleAll">${icon('copy', 14)} Aplicar esta serie/color a toda la planta</button>
+        </div>` : '';
+
+        const lightCustomHTML = isLightSym ? `<div class="psec">
+          <h4>${icon('hint', 16)} Diseño de luminaria y tono LED 3D</h4>
+          <div class="pf full"><span>Color de aro / carcasa</span>
+            <div class="swatches">
+              ${Object.entries(MECH_COLORS).map(([k, m]) => `<button type="button" class="sw ${curMechKey === k ? 'on' : ''}" style="--c:${m.hex}" title="${esc(m.label)}" data-a="pickElMechCol" data-c="${k}"></button>`).join('')}
+            </div>
+          </div>
+          <div class="pgrid" style="margin-top:6px">
+            ${F.sel('Modelo de luminaria 3D', 'lightStyle', el.lightStyle || 'auto', LIGHT_FIXTURE_STYLES, true)}
+            ${F.sel('Temperatura de color', 'lightTemp', el.lightTemp || '3000', Object.fromEntries(Object.entries(LIGHT_TEMPS).map(([k, v]) => [k, v.label])), true)}
+          </div>
+        </div>` : '';
+
         return head(d.group === 'fonta' ? 'drop' : 'bolt', d.label, SYM_GROUPS[d.group].label) + `<div class="psec">
           ${F.sel('Tipo', 'kind', el.kind, opts, true)}
           <div class="pgrid">
@@ -3689,14 +4184,15 @@ const Plan = (() => {
           ${isSw ? `<div class="psec" style="padding:8px 0 2px;border-top:1px solid var(--border)">
             <h5 style="margin:0 0 6px">${icon('link', 14)} Encendido de luces (${swTargets.length})</h5>
             <div class="pactions">
-              <button class="btn sm ${linkSwitchId === el.id ? 'primary' : ''}" data-a="startLinkSwitch">${icon('link', 14)} ${linkSwitchId === el.id ? 'Terminar vínculo' : 'Vincular luces en plano…'}</button>
+              <button class="btn sm ${linkSwitchId === el.id ? 'primary' : ''}" data-a="startLinkSwitch">${icon('link', 14)} ${linkSwitchId === el.id ? 'Terminar vínculo' : 'Vincular luces / lámparas…'}</button>
               <button class="btn sm" data-a="toggleSwitchOn">${icon('bolt', 14)} Llave: ${el.switchOn === false ? 'OFF' : 'ON'}</button>
             </div>
-            ${swTargets.length ? `<div class="pinfos" style="margin-top:6px">${swTargets.map((tg) => `<div class="pinfo"><span>${esc(tg.name || SYMBOLS[tg.kind]?.label || 'Luz')}</span><button class="link-btn" data-a="unlinkLight" data-tid="${tg.id}">Quitar</button></div>`).join('')}</div>` : '<p class="phint">Pulsa «Vincular luces» y toca cada punto de luz o espejo LED que encienda esta llave.</p>'}
+            ${swTargets.length ? `<div class="pinfos" style="margin-top:6px">${swTargets.map((tg) => `<div class="pinfo"><span>${esc(tg.name || SYMBOLS[tg.kind]?.label || 'Luz')}</span><button class="link-btn" data-a="unlinkLight" data-tid="${tg.id}">Quitar</button></div>`).join('')}</div>` : '<p class="phint">Pulsa «Vincular luces» y toca cada punto de luz, lámpara o espejo LED que encienda esta llave.</p>'}
           </div>` : ''}
           <div class="pinfos">${F.info('Estado eléctrico actual', live ? '<span class="ok-txt">● Con tensión (ON)</span>' : '<span class="danger-txt">● Apagado (OFF)</span>')}</div>
           <button class="btn sm" data-a="openCge">${icon('bolt', 14)} Abrir Cuadro Eléctrico</button>
           ${F.area('Notas', 'note', el.note, 'Circuito, potencia, mecanismo…')}</div>
+          ${mechCustomHTML}${lightCustomHTML}
           ${actions(B.rot, B.dup, B.del)}`;
       }
       case 'duct': {
@@ -4178,7 +4674,18 @@ const Plan = (() => {
       if (t.id === 'afRefSel') { pui.onionPlanId = t.value; pui.onionOn = true; savePui(); syncTop(); renderPanel(); fitBothPlans(); return; }
       if (t.id === 'afMoveBg') { alignFloor.moveBg = t.checked; return; }
       if (t.dataset.pl) { plan()[t.dataset.pl] = t.value; Store.save(); syncTop(); renderPanel(); return; }
-      if (t.dataset.wo) { pui[t.dataset.wo] = t.dataset.wo === 'wallThick' ? Math.max(1, num(t.value, 15)) : t.value; savePui(); requestRender(); setTimeout(renderPanelKeepFocus, 0); return; }
+      if (t.dataset.wo) {
+        if (t.dataset.wo === 'wallThick') pui.wallThick = Math.max(1, num(t.value, 15));
+        else if (t.dataset.wo === 'socketGangs') pui.socketGangs = clamp(Math.round(num(t.value, 1)), 1, 4);
+        else pui[t.dataset.wo] = t.value;
+        savePui(); requestRender(); setTimeout(renderPanelKeepFocus, 0); return;
+      }
+      if (t.type === 'checkbox' && t.dataset.p) {
+        const el = sel && byId(sel); if (!el) return;
+        pushUndo();
+        setProp(el, t.dataset.p, t.checked);
+        commit(); return;
+      }
       if (t.dataset.do) {
         if (t.dataset.do === 'ductRoute') {
           pui.ductRoute = t.value;
@@ -4305,7 +4812,76 @@ const Plan = (() => {
         case 'hinge': if (el) { pushUndo(); el.hinge = el.hinge === 'right' ? 'left' : 'right'; commit(); } break;
         case 'flip': if (el) { pushUndo(); el.side = -(el.side || 1); commit(); } break;
         case 'color': if (el) { pushUndo(); el.color = b.dataset.c; commit(); } break;
-        case 'selectEl': sel = b.dataset.id; setTool('select', true); renderPanel(); requestRender(); break;
+        case 'pickDefDoorCol': pui.doorColor = pui.doorColor === b.dataset.c ? '' : b.dataset.c; savePui(); renderPanel(); requestRender(); break;
+        case 'pickDoorSwatch':
+          if (el && (el.type === 'door' || el.type === 'window')) {
+            pushUndo();
+            if (el.type === 'door') { el.doorColor = b.dataset.c; el.frameColor = b.dataset.c; }
+            else el.frameColor = b.dataset.c;
+            commit();
+          }
+          break;
+        case 'applyDoorStyleAll':
+          if (el && (el.type === 'door' || el.type === 'window')) {
+            pushUndo();
+            let cnt = 0;
+            els().forEach((x) => {
+              if (x.type === el.type && !x.locked) {
+                if (el.type === 'door') {
+                  x.doorColor = el.doorColor || '';
+                  x.frameColor = el.frameColor || el.doorColor || '';
+                  x.doorStyle = el.doorStyle || 'lisa';
+                  x.handleColor = el.handleColor || '#18181b';
+                } else {
+                  x.frameColor = el.frameColor || '';
+                }
+                cnt++;
+              }
+            });
+            commit();
+            toast(`Acabado aplicado a ${cnt} ${el.type === 'door' ? 'puertas' : 'ventanas'} de esta planta`, 'success');
+          }
+          break;
+        case 'pickDefMechCol': pui.mechColor = b.dataset.c; savePui(); renderPanel(); requestRender(); break;
+        case 'pickElMechCol':
+          if (el && el.type === 'sym') { pushUndo(); el.mechColor = b.dataset.c; el.mechCustomHex = ''; commit(); }
+          break;
+        case 'applyMechStyleAll':
+          if (el && el.type === 'sym') {
+            pushUndo();
+            let cnt = 0;
+            els().forEach((x) => {
+              if (x.type === 'sym' && !x.locked && ['interruptor', 'conmutador', 'persiana', 'enchufe', 'enchufe2', 'enchufeEnc', 'enchufeUsb', 'tv', 'red', 'timbre', 'termostato', 'termostatoZona'].includes(x.kind)) {
+                x.mechColor = el.mechColor || 'blanco';
+                x.mechCustomHex = el.mechCustomHex || '';
+                cnt++;
+              }
+            });
+            commit();
+            toast(`Serie y color aplicados a ${cnt} mecanismos de esta planta`, 'success');
+          }
+          break;
+        case 'stackUnder':
+          if (el && el.type === 'furn') { pushUndo(); el.stackOrder = '-1'; commit(); toast('Mueble colocado en capa inferior (ej. debajo de mesa)', 'info'); }
+          break;
+        case 'stackOver':
+          if (el && el.type === 'furn') { pushUndo(); el.stackOrder = '1'; commit(); toast('Mueble colocado en capa superior', 'info'); }
+          break;
+        case 'snapOnTop':
+          if (el && el.type === 'furn') {
+            const below = els().filter((o) => o.type === 'furn' && o.id !== el.id && furnBoxesOverlap(el, o))
+              .sort((a, b) => ((b.z0 || 0) + (b.h3d || furn3DStyle(b.kind).h)) - ((a.z0 || 0) + (a.h3d || furn3DStyle(a.kind).h)));
+            if (!below.length) { toast('Mueve primero el objeto sobre una mesa, mesita o mueble', 'warn'); break; }
+            pushUndo();
+            const surf = below[0];
+            el.z0 = r1((surf.z0 || 0) + (surf.h3d || furn3DStyle(surf.kind).h));
+            el.z0Manual = true;
+            el.stackOrder = '1';
+            commit();
+            toast(`Apoyado sobre «${esc(surf.name || surf.kind)}» a Z = ${el.z0} cm`, 'success');
+          }
+          break;
+        case 'selectEl': sel = b.dataset.id; setTool('select', true); renderPanel(); requestRender(); if (inline3d.active) drawInline3D(); break;
         case 'wthick': pui.wallThick = +b.dataset.v; savePui(); renderPanel(); break;
         case 'pickSketchCol': pui.sketchColor = b.dataset.c; savePui(); renderPanel(); break;
         case 'pickSketchSz': pui.sketchSize = +b.dataset.v; savePui(); renderPanel(); break;
@@ -4325,8 +4901,19 @@ const Plan = (() => {
               px0 = r1((bb.x1 + bb.x2) / 2); py0 = r1((bb.y1 + bb.y2) / 2);
               refPt = { x: px0, y: py0 };
             }
-            const item = { id: uid(), type: 'furn', kind: d.kind, name: d.name, w: d.w, h: d.h, h3d: d.h3d, z0: d.z0, plinth: d.plinth, handleType: d.handleType, frontColor: d.frontColor, sections: d.sections ? clone(d.sections) : undefined, x: px0, y: py0, angle: 0 };
-            resolveWallCollision(item, refPt, { alignToWall: true });
+            const item = {
+              id: uid(), type: 'furn', kind: d.kind, name: d.name,
+              w: d.w, h: d.h, h3d: d.h3d, z0: d.z0, plinth: d.plinth,
+              handleType: d.handleType, frontColor: d.frontColor,
+              doorType: d.doorType, doorFinish: d.doorFinish, innerLed: d.innerLed,
+              tvInches: d.tvInches, tvScreen: d.tvScreen, ambilight: d.ambilight,
+              lightTemp: d.lightTemp, autoOnTop: d.autoOnTop,
+              sections: d.sections ? clone(d.sections) : undefined, x: px0, y: py0, angle: 0,
+            };
+            if (!['lamparaColgante', 'lamparaGlobo', 'lamparaArana', 'ventiladorTecho', 'carrilMagnetico'].includes(item.kind)) {
+              resolveWallCollision(item, refPt, { alignToWall: true });
+            }
+            autoPlaceOnSurface(item);
             els().push(item);
             sel = item.id; multiSel.clear();
             commit(); updateSelBar(); drawInline3D();
@@ -4449,18 +5036,40 @@ const Plan = (() => {
   /* ---------- Vista 3D interactiva + Render fotorrealista con IA ---------- */
   function furn3DStyle(kind) {
     switch (kind) {
-      case 'armario': case 'vestidor': case 'nevera': case 'horno': case 'microondas': case 'despensa': case 'trastero': return { h: 210, z0: 0, c: '#d6cfc4' };
+      case 'armario': case 'armarioCorredera': case 'armarioVitrina': case 'vestidor': return { h: 235, z0: 0, c: '#f1ede6' };
+      case 'nevera': case 'horno': case 'microondas': case 'despensa': case 'trastero': return { h: 210, z0: 0, c: '#d6cfc4' };
+      case 'zapatero': return { h: 95, z0: 0, c: '#f1ede6' };
+      case 'aparador': return { h: 82, z0: 0, c: '#c8a97e' };
+      case 'muebleTvBajo': return { h: 42, z0: 15, c: '#c8a97e' };
+      case 'tvPared': return { h: 83, z0: 105, c: '#0f172a' };
+      case 'tvPeana': return { h: 76, z0: 50, c: '#0f172a' };
+      case 'proyectorPantalla': return { h: 125, z0: 95, c: '#f8fafc' };
+      case 'alistonado': return { h: 250, z0: 0, c: '#b98b56' };
+      case 'cabecero': return { h: 115, z0: 0, c: '#d6cfc4' };
+      case 'lamparaColgante': return { h: 75, z0: 172, c: '#18181b' };
+      case 'lamparaGlobo': return { h: 78, z0: 170, c: '#d4af37' };
+      case 'lamparaArana': return { h: 42, z0: 205, c: '#18181b' };
+      case 'ventiladorTecho': return { h: 34, z0: 214, c: '#c8a97e' };
+      case 'carrilMagnetico': return { h: 7, z0: 243, c: '#18181b' };
+      case 'lamparaPie': return { h: 165, z0: 0, c: '#18181b' };
+      case 'lamparaArco': return { h: 195, z0: 0, c: '#cbd5e1' };
+      case 'lamparaSobremesa': return { h: 42, z0: 52, c: '#f8fafc' };
+      case 'balizaSuelo': return { h: 65, z0: 0, c: '#1e293b' };
       case 'muebleAlto': return { h: 70, z0: 145, c: '#ebe5dc' };
       case 'campana': return { h: 45, z0: 155, c: '#94a3b8' };
       case 'muebleBajo': case 'muebleCajon': case 'muebleRincon': case 'vinoteca': case 'peninsula': case 'moduloCocina': return { h: 85, z0: 0, c: '#e5dfd6' };
-      case 'estanteria': return { h: 185, c: '#c8b8a2' };
+      case 'estanteria': return { h: 190, c: '#c8b8a2' };
       case 'pilar': return { h: 250, c: '#94a3b8' };
       case 'encimera': case 'fregadero': case 'placa': case 'isla': case 'lavadora': case 'secadora': case 'lavavajillas': case 'barbacoa': return { h: 90, c: '#e2ddd5' };
-      case 'mesa': case 'mesaRedonda': case 'escritorio': case 'comoda': return { h: 76, c: '#c9a67d' };
-      case 'sofa': case 'sofaL': return { h: 78, c: '#94a3b8' };
+      case 'mesa': case 'mesaRedonda': case 'escritorio': case 'comoda': case 'tocador': return { h: 76, c: '#c9a67d' };
+      case 'sofa': case 'sofaL': case 'sillonRelax': return { h: 80, c: '#94a3b8' };
+      case 'puff': return { h: 42, c: '#cbd5e1' };
       case 'cama': return { h: 56, c: '#cbd5e1' };
       case 'cuna': return { h: 85, c: '#e2e8f0' };
-      case 'silla': case 'sillaOficina': case 'taburete': case 'mesita': case 'tv': return { h: 52, c: '#b8a898' };
+      case 'silla': return { h: 82, c: '#b8a898' };
+      case 'sillaOficina': return { h: 92, c: '#334155' };
+      case 'taburete': return { h: 65, c: '#b8a898' };
+      case 'mesita': case 'tv': return { h: 50, c: '#b8a898' };
       case 'mesaCentro': case 'tumbona': return { h: 40, c: '#c9a67d' };
       case 'inodoro': case 'lavabo': case 'lavabo2': case 'bide': return { h: 75, c: '#f1f5f9' };
       case 'muebleBano': return { h: 82, z0: 0, c: '#e7dfd5' };
@@ -4494,7 +5103,7 @@ const Plan = (() => {
     if (window.Plan3D) {
       Plan3D.render(canvas, state3d, targetPlan || plan(), {
         wlen, clamp, polyArea, bbox, centroid, furn3DStyle, num,
-        SYMBOLS, SYM_GROUPS, DUCT_KINDS, Obra, S,
+        SYMBOLS, SYM_GROUPS, DUCT_KINDS, MECH_COLORS, LIGHT_TEMPS, LIGHT_FURN_SET, Obra, S,
       });
     }
   }

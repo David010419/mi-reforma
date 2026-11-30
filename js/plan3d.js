@@ -206,8 +206,26 @@ var Plan3D = window.Plan3D = (() => {
   }
 
   /* ---------- Construcción de Mobiliario Detallado en 3D ---------- */
+  const DEF_LIGHT_TEMPS = {
+    '2700': { hex: '#ffd88a', num: 0xffd88a },
+    '3000': { hex: '#ffe9b8', num: 0xffe9b8 },
+    '4000': { hex: '#fff9eb', num: 0xfff9eb },
+    '6000': { hex: '#dbeafe', num: 0xdbeafe },
+  };
+  const DEF_MECH_COLORS = {
+    blanco: { hex: '#f8fafc' },
+    arena: { hex: '#e2dcd3' },
+    aluminio: { hex: '#94a3b8' },
+    antracita: { hex: '#334155' },
+    negro: { hex: '#18181b' },
+    champagne: { hex: '#d4af37' },
+    cristal: { hex: '#0f172a' },
+  };
+  const WOOD_HEX_SET = new Set(['#c49060', '#7c4a24', '#7c2d12', '#b98b56', '#a67c52', '#c8a97e', '#c9a67d']);
+
   function buildFurniture3D(f, helpers, animTargets, night = false, planList = null) {
-    const { furn3DStyle, num, Obra } = helpers;
+    const { furn3DStyle, num, Obra, LIGHT_TEMPS } = helpers;
+    const lTemps = LIGHT_TEMPS || DEF_LIGHT_TEMPS;
     const st = furn3DStyle(f.kind);
     const fH = f.h3d || st.h || 75;
     const fZ0 = f.z0 ?? st.z0 ?? 0;
@@ -224,13 +242,53 @@ var Plan3D = window.Plan3D = (() => {
     const tagPick = (obj) => {
       obj.traverse((ch) => { if (ch.isMesh) { ch.userData.pickId = f.id; ch.userData.pickPrio = 1; } });
     };
+    const isElemLive = () => !Obra || (Obra.isElementLive ? Obra.isElementLive(f, planList) : Obra.isCircuitLive(Obra.inferCircuitId(f)));
+    const tempInfo = lTemps[String(f.lightTemp || '2700')] || lTemps['2700'] || DEF_LIGHT_TEMPS['2700'];
 
     const matMain = makeMat(mainHex, tex, { repX: W, repY: fH });
     const matDark = makeMat('#334155', 'liso', { roughness: 0.4, metalness: 0.35 });
+    const matBlack = makeMat('#18181b', 'liso', { roughness: 0.32, metalness: 0.55 });
     const matChrome = makeMat('#cbd5e1', 'liso', { roughness: 0.18, metalness: 0.82 });
     const matWhite = makeMat('#f8fafc', 'liso', { roughness: 0.25 });
     const matWood = makeMat('#c8a97e', 'madera', { repX: 80, repY: 80 });
     const matGlass = makeMat('#bae6fd', 'liso', { roughness: 0.08, metalness: 0.15, transparent: true, opacity: 0.34 });
+
+    const buildTvScreen3D = (parent, scrW, scrH, yCenter, zCenter, screenMode = 'ambiente', ambilightOn = false) => {
+      const bezelMat = makeMat('#0b1120', 'liso', { roughness: 0.25, metalness: 0.5 });
+      boxMesh(parent, scrW, scrH, 2.2, bezelMat, 0, yCenter, zCenter);
+      const inW = Math.max(8, scrW - 2.6), inH = Math.max(6, scrH - 2.6);
+      const zFace = zCenter + 1.15;
+      if (screenMode === 'apagada') {
+        boxMesh(parent, inW, inH, 0.4, makeMat('#090d16', 'liso', { roughness: 0.08, metalness: 0.62 }), 0, yCenter, zFace);
+      } else if (screenMode === 'cine') {
+        const cineMat = night
+          ? new THREE.MeshBasicMaterial({ color: 0x1d4ed8 })
+          : makeMat('#1e3a8a', 'liso', { roughness: 0.15, metalness: 0.2 });
+        const glowSubMat = night
+          ? new THREE.MeshBasicMaterial({ color: 0x7dd3fc })
+          : makeMat('#38bdf8', 'liso', { roughness: 0.15 });
+        boxMesh(parent, inW, inH, 0.4, cineMat, 0, yCenter, zFace, { cast: false });
+        boxMesh(parent, inW, inH * 0.11, 0.55, bezelMat, 0, yCenter + inH * 0.445, zFace + 0.05, { cast: false });
+        boxMesh(parent, inW, inH * 0.11, 0.55, bezelMat, 0, yCenter - inH * 0.445, zFace + 0.05, { cast: false });
+        boxMesh(parent, inW * 0.46, inH * 0.42, 0.55, glowSubMat, -inW * 0.1, yCenter + inH * 0.02, zFace + 0.06, { cast: false });
+        boxMesh(parent, inW * 0.22, inH * 0.26, 0.6, night ? new THREE.MeshBasicMaterial({ color: 0xfbbf24 }) : makeMat('#f59e0b', 'liso'), inW * 0.2, yCenter - inH * 0.06, zFace + 0.08, { cast: false });
+      } else {
+        // Modo Arte / The Frame con paspartú cálido y composición minimalista
+        boxMesh(parent, scrW + 0.8, scrH + 0.8, 2.5, matWood, 0, yCenter, zCenter - 0.1);
+        const matCanvas = night
+          ? new THREE.MeshBasicMaterial({ color: 0xe7e2d8 })
+          : makeMat('#f5f2eb', 'liso', { roughness: 0.82 });
+        boxMesh(parent, inW, inH, 0.45, matCanvas, 0, yCenter, zFace, { cast: false });
+        boxMesh(parent, inW * 0.34, inH * 0.52, 0.55, makeMat('#c2785c', 'liso', { roughness: 0.75 }), -inW * 0.12, yCenter, zFace + 0.06, { cast: false });
+        boxMesh(parent, inW * 0.24, inH * 0.36, 0.58, makeMat('#1e293b', 'liso', { roughness: 0.7 }), inW * 0.15, yCenter - inH * 0.07, zFace + 0.08, { cast: false });
+      }
+      if (ambilightOn && night && isElemLive()) {
+        const ambCol = screenMode === 'cine' ? 0x60a5fa : tempInfo.num;
+        const halo = makeGlowSprite(Math.max(110, scrW * 1.65), Math.max(90, scrH * 1.75), ambCol, 0.7);
+        halo.position.set(0, yCenter, zCenter - 1.8);
+        parent.add(halo);
+      }
+    };
 
     if (f.kind === 'escalera') {
       const steps = Math.max(6, Math.min(18, Math.round(W / 26)));
@@ -360,6 +418,290 @@ var Plan3D = window.Plan3D = (() => {
       return { group: root };
     }
 
+    // Armarios, vestidores, vitrinas, aparadores y muebles bajos con puertas configurables
+    if (['armario', 'armarioCorredera', 'armarioVitrina', 'vestidor', 'zapatero', 'aparador', 'muebleTvBajo'].includes(f.kind)) {
+      const dType = f.doorType || (f.kind === 'armarioCorredera' ? 'corredera' : f.kind === 'vestidor' ? 'abierto' : 'abatible');
+      const dFinish = f.doorFinish || (f.kind === 'armarioCorredera' ? 'espejo' : f.kind === 'armarioVitrina' ? 'cristalAhumado' : (f.kind === 'aparador' || f.kind === 'muebleTvBajo') ? 'alistonado' : 'liso');
+      const hMat = makeMat(f.handleColor || '#18181b', 'liso', { roughness: 0.26, metalness: 0.7 });
+      const matInt = makeMat('#e6dfd3', 'madera', { repX: 90, repY: 90 });
+      const pl = fZ0 > 0 ? 0 : (f.kind === 'aparador' ? 14 : fH > 120 ? 7 : 6);
+      const bodyH = Math.max(16, fH - pl);
+      const bt = 2;
+
+      if (pl > 1) {
+        if (f.kind === 'aparador') {
+          [[-hw + 8, -hd + 7], [hw - 8, -hd + 7], [-hw + 8, hd - 7], [hw - 8, hd - 7]].forEach(([lx, lz]) => boxMesh(root, 3.2, pl, 3.2, hMat, lx, pl / 2, lz));
+        } else {
+          boxMesh(root, W - 2, pl, Math.max(4, D - 5), matDark, 0, pl / 2, -1.5);
+        }
+      }
+      // Casco perimetral e interior
+      boxMesh(root, bt, bodyH, D - 2, matMain, -hw + bt / 2, pl + bodyH / 2, -1);
+      boxMesh(root, bt, bodyH, D - 2, matMain, hw - bt / 2, pl + bodyH / 2, -1);
+      boxMesh(root, W - bt * 2, bodyH, bt, matInt, 0, pl + bodyH / 2, -hd + bt / 2);
+      boxMesh(root, W - bt * 2, bt, D - 2, matMain, 0, pl + bt / 2, -1);
+      boxMesh(root, W - bt * 2, bt, D - 2, matMain, 0, fH - bt / 2, -1);
+
+      // Distribución interior (baldas, barra de colgar y cajonera)
+      if (fH >= 150) {
+        const topShelfY = fH - 36;
+        boxMesh(root, W - bt * 2, 1.8, D - 6, matInt, 0, topShelfY, -2);
+        const rodGeom = new THREE.CylinderGeometry(1.1, 1.1, Math.max(10, W - bt * 2 - 2), 12);
+        rodGeom.rotateZ(Math.PI / 2);
+        addMesh(root, rodGeom, matChrome, 0, topShelfY - 7, -1);
+        boxMesh(root, W - bt * 2, 1.8, D - 6, matInt, 0, pl + 38, -2);
+        if (W >= 110) {
+          boxMesh(root, 1.8, Math.max(10, topShelfY - (pl + 38)), D - 6, matInt, 0, (topShelfY + pl + 38) / 2, -2);
+          [0.33, 0.66].forEach((u) => boxMesh(root, hw - bt - 1, 1.6, D - 7, matInt, hw / 2, pl + 38 + (topShelfY - pl - 38) * u, -2));
+        }
+      } else {
+        boxMesh(root, W - bt * 2, 1.6, D - 6, matInt, 0, pl + bodyH * 0.5, -2);
+      }
+
+      // Tira LED interior en vitrinas / vestidores
+      const innerLedOn = (f.innerLed || f.kind === 'armarioVitrina') && night && isElemLive();
+      if (innerLedOn) {
+        const stripMat = new THREE.MeshBasicMaterial({ color: tempInfo.num });
+        boxMesh(root, Math.max(8, W - 8), 1.4, 1.8, stripMat, 0, fH - bt - 1.2, hd - 7, { cast: false });
+        const halo = makeGlowSprite(Math.max(90, W * 1.15), Math.max(80, bodyH * 1.1), tempInfo.num, 0.58);
+        halo.position.set(0, pl + bodyH * 0.54, 2);
+        root.add(halo);
+      }
+
+      if (dType !== 'abierto') {
+        const autoN = Math.max(2, Math.min(6, Math.round(W / (dType === 'corredera' ? 92 : 55))));
+        const nDoors = num(f.doorCount, 0) > 0 ? Math.min(6, Math.max(1, Math.round(num(f.doorCount, 2)))) : autoN;
+        const doorH = Math.max(10, bodyH - 1.6);
+        const doorMidY = pl + bodyH / 2;
+        const woodDoorMat = makeMat(f.frontColor || '#c8a97e', 'madera', { repX: W / nDoors, repY: doorH });
+        const smokeGlassMat = makeMat('#0f172a', 'liso', { roughness: 0.07, metalness: 0.25, transparent: true, opacity: 0.42 });
+        const mirrorMat = makeMat('#e2e8f0', 'liso', { roughness: 0.03, metalness: 0.92 });
+
+        const buildWardrobeLeaf = (grp, lw, lh, cx, zOff, handleSide) => {
+          if (dFinish === 'cristalAhumado') {
+            const fr = 2.8;
+            boxMesh(grp, fr, lh, 2.2, hMat, cx - lw / 2 + fr / 2, 0, zOff);
+            boxMesh(grp, fr, lh, 2.2, hMat, cx + lw / 2 - fr / 2, 0, zOff);
+            boxMesh(grp, Math.max(2, lw - fr * 2), fr, 2.2, hMat, cx, lh / 2 - fr / 2, zOff);
+            boxMesh(grp, Math.max(2, lw - fr * 2), fr, 2.2, hMat, cx, -lh / 2 + fr / 2, zOff);
+            boxMesh(grp, Math.max(2, lw - fr * 2), Math.max(4, lh - fr * 2), 1.0, smokeGlassMat, cx, 0, zOff, { cast: false });
+          } else if (dFinish === 'espejo') {
+            boxMesh(grp, lw, lh, 1.8, matMain, cx, 0, zOff);
+            boxMesh(grp, Math.max(4, lw - 5), Math.max(6, lh - 5), 0.6, mirrorMat, cx, 0, zOff + 1.05, { cast: false });
+          } else if (dFinish === 'alistonado') {
+            boxMesh(grp, lw, lh, 1.4, matBlack, cx, 0, zOff - 0.3);
+            const stepS = 4.4, sw = 2.5;
+            const cnt = Math.max(2, Math.floor(lw / stepS));
+            const slMat = f.frontColor ? matMain : matWood;
+            for (let s = 0; s < cnt; s++) {
+              const sx = cx - lw / 2 + (s + 0.5) * (lw / cnt);
+              boxMesh(grp, sw, lh - 0.6, 1.2, slMat, sx, 0, zOff + 0.7);
+            }
+          } else if (dFinish === 'madera') {
+            boxMesh(grp, lw, lh, 2.0, woodDoorMat, cx, 0, zOff);
+          } else {
+            boxMesh(grp, lw, lh, 2.0, matMain, cx, 0, zOff);
+          }
+          const hLen = Math.min(32, Math.max(10, lh * 0.22));
+          boxMesh(grp, 1.3, hLen, 2.2, hMat, cx + handleSide * (lw / 2 - 4), 0, zOff + 1.6);
+        };
+
+        if (dType === 'corredera') {
+          boxMesh(root, W - 2, 2.2, 4.2, hMat, 0, fH - 1.2, hd - 2);
+          boxMesh(root, W - 2, 1.8, 4.2, hMat, 0, pl + 1.0, hd - 2);
+          const lw = (W - 2) / nDoors + 1.5;
+          for (let i = 0; i < nDoors; i++) {
+            const baseX = -hw + 1 + ((W - 2) / nDoors) * (i + 0.5);
+            const zPlane = hd - (i % 2 === 0 ? 0.9 : 2.9);
+            const sGrp = new THREE.Group();
+            sGrp.position.set(baseX, doorMidY, 0);
+            buildWardrobeLeaf(sGrp, lw, doorH - 2, 0, zPlane, i % 2 === 0 ? -1 : 1);
+            root.add(sGrp);
+            if (i % 2 === 0) {
+              const slideSpan = ((W - 2) / nDoors) * 0.82;
+              animTargets.push((st3) => {
+                const u = Math.max(st3.animDoors || 0, st3.animKitchen || 0);
+                sGrp.position.x = baseX + (i < nDoors / 2 ? 1 : -1) * u * slideSpan;
+              });
+            }
+          }
+        } else {
+          const slotW = (W - 1.6) / nDoors;
+          const lw = Math.max(6, slotW - 0.5);
+          for (let i = 0; i < nDoors; i++) {
+            const hingeLeft = (nDoors === 1) ? true : (i % 2 === 0);
+            const xLeft = -hw + 0.8 + i * slotW;
+            const piv = new THREE.Group();
+            piv.position.set(hingeLeft ? xLeft : xLeft + lw, doorMidY, hd);
+            buildWardrobeLeaf(piv, lw, doorH, hingeLeft ? lw / 2 : -lw / 2, 0, hingeLeft ? 1 : -1);
+            root.add(piv);
+            const maxAng = dType === 'plegable' ? 1.45 : 1.22;
+            animTargets.push((st3) => {
+              const u = Math.max(st3.animDoors || 0, st3.animKitchen || 0);
+              piv.rotation.y = (hingeLeft ? -1 : 1) * u * maxAng;
+            });
+          }
+        }
+      }
+      tagPick(root);
+      return { group: root };
+    }
+
+    // Mobiliario de iluminación decorativa en 3D (con luz real en modo Noche)
+    if (['lamparaColgante', 'lamparaGlobo', 'lamparaArana', 'ventiladorTecho', 'carrilMagnetico', 'lamparaPie', 'lamparaArco', 'lamparaSobremesa', 'balizaSuelo'].includes(f.kind)) {
+      const lampLive = night && isElemLive();
+      const bodyHex = f.frontColor || st.c || '#18181b';
+      const bodyMat = WOOD_HEX_SET.has(bodyHex.toLowerCase())
+        ? makeMat(bodyHex, 'madera', { repX: 60, repY: 60 })
+        : makeMat(bodyHex, 'liso', { roughness: 0.28, metalness: 0.62 });
+      const bulbMat = lampLive
+        ? new THREE.MeshBasicMaterial({ color: tempInfo.num })
+        : makeMat('#fefce8', 'liso', { roughness: 0.22, transparent: true, opacity: 0.9 });
+
+      if (f.kind === 'lamparaColgante') {
+        const canW = Math.min(38, W * 0.42);
+        boxMesh(root, canW, 2.8, Math.min(7, D * 0.6), bodyMat, 0, fH - 1.4, 0, { cast: false });
+        const wireH = Math.max(10, fH - 7);
+        [-W * 0.32, W * 0.32].forEach((wx) => addMesh(root, new THREE.CylinderGeometry(0.35, 0.35, wireH, 8), matDark, wx, 4.5 + wireH / 2, 0, false, false));
+        const barD = Math.min(7.5, D * 0.55);
+        boxMesh(root, W, 3.8, barD, bodyMat, 0, 4.8, 0);
+        boxMesh(root, W - 2, 1.8, Math.max(2, barD - 1.2), bulbMat, 0, 2.2, 0, { cast: false });
+        if (lampLive) {
+          const halo = makeGlowSprite(Math.max(130, W * 1.5), 95, tempInfo.num, 0.84);
+          halo.position.set(0, 1.5, 0);
+          root.add(halo);
+        }
+      } else if (f.kind === 'lamparaGlobo') {
+        addMesh(root, new THREE.CylinderGeometry(Math.min(14, hw * 0.6), Math.min(14, hw * 0.6), 2.6, 20), bodyMat, 0, fH - 1.3, 0, false, false);
+        const globes = [
+          { x: -hw * 0.42, z: -hd * 0.25, y: fH * 0.22, r: Math.min(11, hw * 0.36) },
+          { x: hw * 0.42, z: -hd * 0.18, y: fH * 0.42, r: Math.min(9.5, hw * 0.31) },
+          { x: 0, z: hd * 0.34, y: fH * 0.58, r: Math.min(8.5, hw * 0.28) },
+        ];
+        globes.forEach((g) => {
+          const cLen = Math.max(6, fH - 2 - g.y);
+          addMesh(root, new THREE.CylinderGeometry(0.35, 0.35, cLen, 8), matDark, g.x, g.y + cLen / 2, g.z, false, false);
+          addMesh(root, new THREE.CylinderGeometry(2.2, 2.8, 3, 12), bodyMat, g.x, g.y + g.r + 0.5, g.z, false, false);
+          addMesh(root, new THREE.SphereGeometry(g.r, 18, 18), bulbMat, g.x, g.y, g.z, false, false);
+        });
+        if (lampLive) {
+          const halo = makeGlowSprite(120, 120, tempInfo.num, 0.84);
+          halo.position.set(0, fH * 0.35, 0);
+          root.add(halo);
+        }
+      } else if (f.kind === 'lamparaArana') {
+        addMesh(root, new THREE.CylinderGeometry(11, 11, 2.8, 20), bodyMat, 0, fH - 1.4, 0, false, false);
+        [
+          { r: Math.max(12, hw * 0.88), y: fH * 0.24, tilt: 0.12 },
+          { r: Math.max(8, hw * 0.55), y: fH * 0.52, tilt: -0.14 },
+        ].forEach((rg) => {
+          const ringGrp = new THREE.Group();
+          ringGrp.position.set(0, rg.y, 0);
+          ringGrp.rotation.z = rg.tilt;
+          const outerT = new THREE.TorusGeometry(rg.r, 1.5, 10, 36);
+          outerT.rotateX(Math.PI / 2);
+          addMesh(ringGrp, outerT, bodyMat, 0, 0, 0, false, false);
+          const innerT = new THREE.TorusGeometry(rg.r - 1.3, 0.9, 8, 36);
+          innerT.rotateX(Math.PI / 2);
+          addMesh(ringGrp, innerT, bulbMat, 0, -0.5, 0, false, false);
+          root.add(ringGrp);
+          [-rg.r * 0.7, rg.r * 0.7].forEach((cx) => addMesh(root, new THREE.CylinderGeometry(0.28, 0.28, fH - rg.y, 6), matDark, cx, rg.y + (fH - rg.y) / 2, 0, false, false));
+        });
+        if (lampLive) {
+          const halo = makeGlowSprite(Math.max(125, W * 1.6), 110, tempInfo.num, 0.85);
+          halo.position.set(0, fH * 0.3, 0);
+          root.add(halo);
+        }
+      } else if (f.kind === 'ventiladorTecho') {
+        addMesh(root, new THREE.CylinderGeometry(8, 8, 3, 18), matWhite, 0, fH - 1.5, 0, false, false);
+        const rodH = Math.max(8, fH * 0.48);
+        addMesh(root, new THREE.CylinderGeometry(1.4, 1.4, rodH, 12), matDark, 0, fH - rodH / 2, 0, false, false);
+        const hubY = fH - rodH - 3;
+        addMesh(root, new THREE.CylinderGeometry(12, 12, 6.5, 22), matDark, 0, hubY, 0);
+        const bladeLen = Math.max(20, hw - 10);
+        for (let b = 0; b < 4; b++) {
+          const bGrp = new THREE.Group();
+          bGrp.position.set(0, hubY + 0.5, 0);
+          bGrp.rotation.y = (b * Math.PI) / 2 + 0.35;
+          boxMesh(bGrp, bladeLen, 1.1, 10.5, bodyMat, 10 + bladeLen / 2, 0, 0);
+          root.add(bGrp);
+        }
+        addMesh(root, new THREE.CylinderGeometry(10.5, 9, 3.2, 22), bulbMat, 0, hubY - 4.2, 0, false, false);
+        if (lampLive) {
+          const halo = makeGlowSprite(130, 110, tempInfo.num, 0.82);
+          halo.position.set(0, hubY - 7, 0);
+          root.add(halo);
+        }
+      } else if (f.kind === 'carrilMagnetico') {
+        boxMesh(root, W, 3.8, Math.min(7, D), bodyMat, 0, fH - 1.9, 0, { cast: false });
+        const nSpots = Math.max(2, Math.min(5, Math.round(W / 44)));
+        for (let i = 0; i < nSpots; i++) {
+          const sx = -hw + (W / nSpots) * (i + 0.5);
+          addMesh(root, new THREE.CylinderGeometry(2.8, 2.8, 6.5, 14), bodyMat, sx, fH - 5.2, 0, false, false);
+          addMesh(root, new THREE.CylinderGeometry(2.3, 2.3, 1.2, 14), bulbMat, sx, fH - 8.6, 0, false, false);
+        }
+        if (lampLive) {
+          const halo = makeGlowSprite(Math.max(140, W * 1.25), 85, tempInfo.num, 0.8);
+          halo.position.set(0, fH - 12, 0);
+          root.add(halo);
+        }
+      } else if (f.kind === 'lamparaPie') {
+        const rBase = Math.min(16, hw * 0.8);
+        addMesh(root, new THREE.CylinderGeometry(rBase, rBase + 1, 2.4, 22), bodyMat, 0, 1.2, 0);
+        const stemH = Math.max(40, fH - 30);
+        addMesh(root, new THREE.CylinderGeometry(1.2, 1.5, stemH, 12), bodyMat, 0, 2.4 + stemH / 2, 0);
+        const shadeMat = lampLive ? bulbMat : makeMat('#f8fafc', 'liso', { roughness: 0.65 });
+        addMesh(root, new THREE.CylinderGeometry(Math.min(15, hw * 0.75), Math.min(19, hw * 0.92), 28, 24), shadeMat, 0, fH - 15, 0, !lampLive, true);
+        if (lampLive) {
+          const halo = makeGlowSprite(125, 125, tempInfo.num, 0.84);
+          halo.position.set(0, fH - 16, 0);
+          root.add(halo);
+        }
+      } else if (f.kind === 'lamparaArco') {
+        const bx = -hw + 16, headX = hw - 16;
+        addMesh(root, new THREE.CylinderGeometry(14, 14, 15, 20), makeMat('#f8fafc', 'marmol'), bx, 7.5, 0);
+        const riseH = fH * 0.72;
+        addMesh(root, new THREE.CylinderGeometry(1.3, 1.6, riseH, 12), matChrome, bx, 15 + riseH / 2, 0);
+        const archGrp = new THREE.Group();
+        const dx = headX - bx, dy = (fH - 14) - (15 + riseH);
+        const archLen = Math.hypot(dx, dy);
+        archGrp.position.set((bx + headX) / 2, 15 + riseH + dy / 2, 0);
+        archGrp.rotation.z = Math.atan2(dy, dx) - Math.PI / 2;
+        addMesh(archGrp, new THREE.CylinderGeometry(1.1, 1.3, archLen, 12), matChrome, 0, 0, 0);
+        root.add(archGrp);
+        const dome = new THREE.SphereGeometry(14.5, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.56);
+        addMesh(root, dome, bodyMat, headX, fH - 22, 0);
+        addMesh(root, new THREE.SphereGeometry(6.5, 14, 14), bulbMat, headX, fH - 21, 0, false, false);
+        if (lampLive) {
+          const halo = makeGlowSprite(130, 130, tempInfo.num, 0.84);
+          halo.position.set(headX, fH - 24, 0);
+          root.add(halo);
+        }
+      } else if (f.kind === 'lamparaSobremesa') {
+        const rB = Math.min(8.5, hw * 0.62);
+        addMesh(root, new THREE.CylinderGeometry(rB * 0.78, rB, fH * 0.48, 18), bodyMat, 0, fH * 0.24, 0);
+        const shMat = lampLive ? bulbMat : makeMat('#fefce8', 'liso', { roughness: 0.62 });
+        addMesh(root, new THREE.CylinderGeometry(Math.min(9.5, hw * 0.68), Math.min(13.5, hw * 0.94), fH * 0.46, 20), shMat, 0, fH * 0.74, 0, !lampLive, true);
+        if (lampLive) {
+          const halo = makeGlowSprite(82, 82, tempInfo.num, 0.8);
+          halo.position.set(0, fH * 0.72, 0);
+          root.add(halo);
+        }
+      } else if (f.kind === 'balizaSuelo') {
+        const bw = Math.min(11, W * 0.55);
+        boxMesh(root, bw, Math.max(10, fH - 11), bw, bodyMat, 0, (fH - 11) / 2, 0);
+        boxMesh(root, bw - 1.2, 9, bw - 1.2, bulbMat, 0, fH - 6.5, 0, { cast: false });
+        boxMesh(root, bw + 1, 2.2, bw + 1, bodyMat, 0, fH - 1.1, 0);
+        if (lampLive) {
+          const halo = makeGlowSprite(88, 88, tempInfo.num, 0.82);
+          halo.position.set(0, fH - 7, 0);
+          root.add(halo);
+        }
+      }
+      tagPick(root);
+      return { group: root };
+    }
+
     switch (f.kind) {
       case 'sofa': case 'sofaL': {
         const seatH = fH * 0.46;
@@ -368,6 +710,21 @@ var Plan3D = window.Plan3D = (() => {
         boxMesh(root, 12, fH * 0.78, D, matMain, -hw + 6, (fH * 0.78) / 2 + 3, 0);
         boxMesh(root, 12, fH * 0.78, f.kind === 'sofaL' ? D * 0.55 : D, matMain, hw - 6, (fH * 0.78) / 2 + 3, f.kind === 'sofaL' ? -hd + D * 0.275 : 0);
         [[-hw + 8, -hd + 8], [hw - 8, -hd + 8], [-hw + 8, hd - 8], [hw - 8, hd - 8]].forEach(([lx, lz]) => boxMesh(root, 4, 5, 4, matWood, lx, 2.5, lz));
+        break;
+      }
+      case 'sillonRelax': {
+        const seatH = fH * 0.44;
+        boxMesh(root, W - 12, seatH - 8, D - 6, matMain, 0, 8 + (seatH - 8) / 2, 2);
+        boxMesh(root, W - 14, fH - seatH, 16, matMain, 0, seatH + (fH - seatH) / 2, -hd + 9);
+        boxMesh(root, 10, fH * 0.68, D - 6, matMain, -hw + 5, 8 + (fH * 0.68) / 2, 0);
+        boxMesh(root, 10, fH * 0.68, D - 6, matMain, hw - 5, 8 + (fH * 0.68) / 2, 0);
+        [[-hw + 8, -hd + 8], [hw - 8, -hd + 8], [-hw + 8, hd - 8], [hw - 8, hd - 8]].forEach(([lx, lz]) => boxMesh(root, 3.5, 8, 3.5, matWood, lx, 4, lz));
+        break;
+      }
+      case 'puff': {
+        const rP = Math.min(hw, hd) * 0.94;
+        addMesh(root, new THREE.CylinderGeometry(rP, rP * 0.94, Math.max(10, fH - 3), 24), matMain, 0, 3 + (fH - 3) / 2, 0);
+        addMesh(root, new THREE.CylinderGeometry(rP * 0.78, rP * 0.78, 3, 18), matWood, 0, 1.5, 0);
         break;
       }
       case 'cama': case 'cuna': {
@@ -379,31 +736,137 @@ var Plan3D = window.Plan3D = (() => {
         pillows.forEach((px) => boxMesh(root, Math.min(52, W * 0.4), 9, 30, matWhite, px, 43, -hd + 26));
         break;
       }
+      case 'cabecero': {
+        boxMesh(root, W, fH, Math.max(3.5, D * 0.55), matWood, 0, fH / 2, -hd + Math.max(1.8, D * 0.28));
+        const panels = Math.max(3, Math.round(W / 32));
+        const pw = (W - 6) / panels - 1.4;
+        for (let i = 0; i < panels; i++) {
+          const px = -hw + 3 + (i + 0.5) * ((W - 6) / panels);
+          boxMesh(root, pw, fH - 10, Math.max(3, D * 0.48), matMain, px, fH / 2 + 2, hd - Math.max(1.6, D * 0.24));
+        }
+        break;
+      }
+      case 'alistonado': {
+        boxMesh(root, W, fH, 1.4, matBlack, 0, fH / 2, -hd + 0.7);
+        const slatMat = f.frontColor ? matMain : matWood;
+        const stepS = 5.2, sw = 3.0, sDepth = Math.max(2, D - 1.4);
+        const cnt = Math.max(3, Math.floor(W / stepS));
+        for (let i = 0; i < cnt; i++) {
+          const sx = -hw + (i + 0.5) * (W / cnt);
+          boxMesh(root, sw, fH, sDepth, slatMat, sx, fH / 2, -hd + 1.4 + sDepth / 2);
+        }
+        break;
+      }
+      case 'tocador': {
+        const topMat = f.frontColor ? matMain : matWood;
+        boxMesh(root, W, 13, D, topMat, 0, fH - 6.5, 0);
+        boxMesh(root, W / 2 - 2, 10, 1.8, topMat, -W * 0.25, fH - 6.5, hd + 0.6);
+        boxMesh(root, W / 2 - 2, 10, 1.8, topMat, W * 0.25, fH - 6.5, hd + 0.6);
+        [[-hw + 5, -hd + 5], [hw - 5, -hd + 5], [-hw + 5, hd - 5], [hw - 5, hd - 5]].forEach(([lx, lz]) => boxMesh(root, 3.2, fH - 13, 3.2, matDark, lx, (fH - 13) / 2, lz));
+        const mirR = Math.min(23, W * 0.24);
+        const mirRim = new THREE.CylinderGeometry(mirR + 1.4, mirR + 1.4, 2.2, 24);
+        mirRim.rotateX(Math.PI / 2);
+        addMesh(root, mirRim, makeMat('#d4af37', 'liso', { roughness: 0.25, metalness: 0.78 }), 0, fH + mirR + 2, -hd + 6);
+        const mirGlass = new THREE.CylinderGeometry(mirR, mirR, 2.5, 24);
+        mirGlass.rotateX(Math.PI / 2);
+        addMesh(root, mirGlass, makeMat('#e2e8f0', 'liso', { roughness: 0.04, metalness: 0.92 }), 0, fH + mirR + 2, -hd + 6.2, false, false);
+        break;
+      }
       case 'mesa': case 'escritorio': case 'mesaCentro': {
-        boxMesh(root, W, 4, D, f.frontColor ? matMain : matWood, 0, fH - 2, 0);
-        const inset = 6;
+        boxMesh(root, W, 3.6, D, f.frontColor ? matMain : matWood, 0, fH - 1.8, 0);
+        const inset = 5;
         [[-hw + inset, -hd + inset], [hw - inset, -hd + inset], [-hw + inset, hd - inset], [hw - inset, hd - inset]].forEach(([lx, lz]) => {
-          boxMesh(root, 4.5, fH - 4, 4.5, matDark, lx, (fH - 4) / 2, lz);
+          boxMesh(root, 4.2, fH - 3.6, 4.2, matDark, lx, (fH - 3.6) / 2, lz);
         });
         break;
       }
       case 'mesaRedonda': {
-        addMesh(root, new THREE.CylinderGeometry(hw, hw, 4, 28), f.frontColor ? matMain : matWood, 0, fH - 2, 0);
-        addMesh(root, new THREE.CylinderGeometry(6, 18, fH - 4, 20), matDark, 0, (fH - 4) / 2, 0);
+        addMesh(root, new THREE.CylinderGeometry(hw, hw, 3.8, 28), f.frontColor ? matMain : matWood, 0, fH - 1.9, 0);
+        addMesh(root, new THREE.CylinderGeometry(6, 18, fH - 3.8, 20), matDark, 0, (fH - 3.8) / 2, 0);
         break;
       }
-      case 'silla': case 'sillaOficina': case 'taburete': {
-        const sh = f.kind === 'taburete' ? fH : fH * 0.52;
-        boxMesh(root, W, 4, D, matMain, 0, sh, 0);
-        [[-hw + 4, -hd + 4], [hw - 4, -hd + 4], [-hw + 4, hd - 4], [hw - 4, hd - 4]].forEach(([lx, lz]) => boxMesh(root, 3, sh, 3, matDark, lx, sh / 2, lz));
-        if (f.kind !== 'taburete') boxMesh(root, W, fH - sh, 4, matMain, 0, sh + (fH - sh) / 2, -hd + 2);
+      case 'silla': {
+        // Asiento calibrado a <= 45 cm para entrar limpiamente bajo mesas de 75-76 cm
+        const sh = Math.min(45, fH * 0.55);
+        boxMesh(root, W - 2, 3.8, D - 2, matMain, 0, sh, 1);
+        [[-hw + 4, -hd + 4], [hw - 4, -hd + 4], [-hw + 4, hd - 4], [hw - 4, hd - 4]].forEach(([lx, lz]) => boxMesh(root, 2.8, sh - 1.5, 2.8, matDark, lx, (sh - 1.5) / 2, lz));
+        boxMesh(root, 2.8, fH - sh, 2.8, matDark, -hw + 4, sh + (fH - sh) / 2, -hd + 3.5);
+        boxMesh(root, 2.8, fH - sh, 2.8, matDark, hw - 4, sh + (fH - sh) / 2, -hd + 3.5);
+        boxMesh(root, W - 2, (fH - sh) * 0.58, 3.6, matMain, 0, fH - (fH - sh) * 0.29, -hd + 3.5);
+        break;
+      }
+      case 'sillaOficina': {
+        const sh = Math.min(47, fH * 0.5);
+        for (let b = 0; b < 5; b++) {
+          const arm = new THREE.Group();
+          arm.position.set(0, 4.5, 0);
+          arm.rotation.y = (b * Math.PI * 2) / 5;
+          boxMesh(arm, hw * 0.85, 2.4, 3.2, matBlack, hw * 0.42, 0, 0);
+          addMesh(arm, new THREE.CylinderGeometry(2.2, 2.2, 3, 10), matBlack, hw * 0.82, -2, 0);
+          root.add(arm);
+        }
+        addMesh(root, new THREE.CylinderGeometry(2.6, 3.2, sh - 6, 12), matBlack, 0, 5 + (sh - 6) / 2, 0);
+        boxMesh(root, W - 8, 5, D - 8, matMain, 0, sh, 2);
+        boxMesh(root, W - 10, fH - sh - 2, 4, matMain, 0, sh + 2 + (fH - sh - 2) / 2, -hd + 6);
+        [-hw + 3.5, hw - 3.5].forEach((ax) => {
+          boxMesh(root, 2.5, 16, 2.5, matBlack, ax, sh + 8, 2);
+          boxMesh(root, 4.5, 2.2, 20, matBlack, ax, sh + 16, 4);
+        });
+        break;
+      }
+      case 'taburete': {
+        const rT = Math.min(hw, hd) * 0.84;
+        addMesh(root, new THREE.CylinderGeometry(rT, rT * 0.95, 4.5, 22), matMain, 0, fH - 2.25, 0);
+        [[-hw + 5, -hd + 5], [hw - 5, -hd + 5], [-hw + 5, hd - 5], [hw - 5, hd - 5]].forEach(([lx, lz]) => boxMesh(root, 2.6, fH - 4, 2.6, matDark, lx, (fH - 4) / 2, lz));
+        const ring = new THREE.TorusGeometry(rT * 0.72, 0.9, 8, 22);
+        ring.rotateX(Math.PI / 2);
+        addMesh(root, ring, matChrome, 0, fH * 0.34, 0);
         break;
       }
       case 'tv': {
-        boxMesh(root, W, fH, D, f.frontColor ? matMain : matWood, 0, fH / 2, 0);
-        const tvW = Math.min(W * 0.78, 145), tvH = tvW * 0.56;
-        boxMesh(root, tvW, tvH, 3.5, makeMat('#0f172a', 'liso', { roughness: 0.15, metalness: 0.4 }), 0, fH + tvH / 2 + 8, -2);
-        boxMesh(root, 26, 8, 14, matDark, 0, fH + 4, -2);
+        const cabMat = f.frontColor ? matMain : matWood;
+        boxMesh(root, W - 8, 6, D - 6, matDark, 0, 3, -1);
+        boxMesh(root, W, Math.max(12, fH - 6), D, cabMat, 0, 6 + (fH - 6) / 2, 0);
+        // Frente dividido en 3 puertas minimalistas + barra de sonido
+        [-W / 3, 0, W / 3].forEach((cx) => boxMesh(root, W / 3 - 2, Math.max(8, fH - 10), 1.2, cabMat, cx, 6 + (fH - 6) / 2, hd + 0.5));
+        boxMesh(root, Math.min(76, W * 0.44), 5, 7.5, matBlack, 0, fH + 2.5, hd - 7);
+        const inches = num(f.tvInches, 65);
+        if (inches > 0) {
+          const scrW = Math.min(W * 0.98, Math.max(70, inches * 2.22));
+          const scrH = scrW * 0.565;
+          boxMesh(root, Math.min(34, scrW * 0.25), 1.8, 16, matDark, 0, fH + 0.9, -3);
+          boxMesh(root, 6, 7, 4, matDark, 0, fH + 4.5, -5);
+          buildTvScreen3D(root, scrW, scrH, fH + 7 + scrH / 2, -4, f.tvScreen || 'ambiente', !!f.ambilight);
+        }
+        break;
+      }
+      case 'tvPared': {
+        boxMesh(root, Math.min(44, W * 0.34), Math.min(22, fH * 0.3), 2.2, matDark, 0, fH / 2, -hd + 1.1);
+        buildTvScreen3D(root, W, fH, fH / 2, 0.5, f.tvScreen || 'ambiente', !!f.ambilight);
+        break;
+      }
+      case 'tvPeana': {
+        boxMesh(root, Math.min(42, W * 0.36), 2.2, Math.min(22, D * 0.9), matDark, 0, 1.1, 0);
+        boxMesh(root, 6, 6.5, 3.8, matDark, 0, 4.2, -1);
+        const scrH = Math.max(20, fH - 7);
+        buildTvScreen3D(root, W, scrH, 7 + scrH / 2, 0, f.tvScreen || 'cine', !!f.ambilight);
+        break;
+      }
+      case 'proyectorPantalla': {
+        boxMesh(root, W + 8, 9, 9, matWhite, 0, fH - 4.5, 0);
+        boxMesh(root, W, Math.max(20, fH - 9), 1.2, matBlack, 0, (fH - 9) / 2, 0);
+        const scrMat = (f.tvScreen || 'cine') === 'cine'
+          ? (night ? new THREE.MeshBasicMaterial({ color: 0x60a5fa }) : makeMat('#dbeafe', 'liso', { roughness: 0.3 }))
+          : matWhite;
+        boxMesh(root, W - 8, Math.max(14, fH - 17), 1.6, scrMat, 0, (fH - 9) / 2, 0.3, { cast: false });
+        break;
+      }
+      case 'isla': case 'peninsula': {
+        // Voladizo real de 20 cm en el frente (+z) para meter los taburetes debajo
+        const overhang = Math.min(22, D * 0.28);
+        const cabD = Math.max(24, D - overhang);
+        boxMesh(root, W, fH - 3.5, cabD, matMain, 0, (fH - 3.5) / 2, -overhang / 2);
+        boxMesh(root, W + 3, 3.5, D + 3, makeMat('#f8fafc', 'marmol', { roughness: 0.2, repX: W, repY: D }), 0, fH - 1.75, 0);
         break;
       }
       case 'inodoro': case 'bide': {
@@ -442,29 +905,21 @@ var Plan3D = window.Plan3D = (() => {
         break;
       }
       case 'espejoLed': {
-        const checkLive = Obra && (Obra.isElementLive ? Obra.isElementLive(f, planList) : Obra.isCircuitLive(Obra.inferCircuitId(f)));
-        const ledLive = night && (!Obra || checkLive);
-        // Marco LED retroiluminado perimetral (emite luz propia brillante en modo noche)
+        const ledLive = night && isElemLive();
         const ledFrameMat = ledLive
-          ? new THREE.MeshBasicMaterial({ color: 0xfff8d6 })
+          ? new THREE.MeshBasicMaterial({ color: tempInfo.num })
           : makeMat('#fef9c3', 'liso', { roughness: 0.25 });
         boxMesh(root, W + 4, fH + 4, 1.4, ledFrameMat, 0, fH / 2, -1.2, { cast: false });
-        // Cristal del espejo en el frente (+z mira hacia el interior del baño)
         boxMesh(root, W - 2, fH - 2, 2.2, makeMat(ledLive ? '#f1f5f9' : '#e2e8f0', 'liso', { roughness: 0.04, metalness: 0.9 }), 0, fH / 2, 0.4, { cast: false });
-        // Tira LED frontal esmerilada perimetral visible en el propio espejo
         if (ledLive) {
           const stripMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
           boxMesh(root, W - 5, 1.8, 0.5, stripMat, 0, fH - 3.5, 1.65, { cast: false });
           boxMesh(root, W - 5, 1.8, 0.5, stripMat, 0, 3.5, 1.65, { cast: false });
           boxMesh(root, 1.8, fH - 7, 0.5, stripMat, -hw + 3.5, fH / 2, 1.65, { cast: false });
           boxMesh(root, 1.8, fH - 7, 0.5, stripMat, hw - 3.5, fH / 2, 1.65, { cast: false });
-          const halo = makeGlowSprite(Math.max(110, W * 2.1), Math.max(110, fH * 2.1), 0xfff3c4, 0.72);
+          const halo = makeGlowSprite(Math.max(110, W * 2.1), Math.max(110, fH * 2.1), tempInfo.num, 0.74);
           halo.position.set(0, fH / 2, 3);
           root.add(halo);
-          // Luz puntual calibrada para unidades en cm en Three.js r158 (delante del cristal para iluminar lavabo y paredes)
-          const pl = new THREE.PointLight(0xfff4cc, 14, 460, 0.35);
-          pl.position.set(0, fH / 2, 16);
-          root.add(pl);
         }
         break;
       }
@@ -504,10 +959,10 @@ var Plan3D = window.Plan3D = (() => {
       }
       default: {
         boxMesh(root, W, fH, D, matMain, 0, fH / 2, 0);
-        if (['encimera', 'isla', 'peninsula', 'muebleBajo', 'muebleCajon'].includes(f.kind)) {
+        if (['encimera', 'muebleBajo', 'muebleCajon'].includes(f.kind)) {
           boxMesh(root, W + 2, 3, D + 2, makeMat('#f8fafc', 'marmol', { roughness: 0.22 }), 0, fH + 1.5, 0);
         }
-        if (['muebleBajo', 'muebleAlto', 'horno', 'microondas', 'despensa', 'lavavajillas', 'armario', 'vestidor'].includes(f.kind)) {
+        if (['muebleBajo', 'muebleAlto', 'horno', 'microondas', 'despensa', 'lavavajillas'].includes(f.kind)) {
           const piv = new THREE.Group();
           piv.position.set(-hw + 1, fH / 2, hd + 0.2);
           boxMesh(piv, Math.min(W - 2, 60), fH - 4, 2, matMain, Math.min(W - 2, 60) / 2, 0, 0);
@@ -675,12 +1130,14 @@ var Plan3D = window.Plan3D = (() => {
         if (opW > 3 && opH > 3 && o.kind !== 'hueco') {
           const midS = (a + b) / 2, side = o.side || 1;
           if (o.kind === 'garaje') {
-            boxMesh(wGrp, 4, opH, thick * 0.9, matAlum, a + 2, sill + opH / 2, 0, { pickId: o.id });
-            boxMesh(wGrp, 4, opH, thick * 0.9, matAlum, b - 2, sill + opH / 2, 0, { pickId: o.id });
+            const gFrameMat = o.frameColor ? makeMat(o.frameColor, 'liso', { roughness: 0.35, metalness: 0.45 }) : matAlum;
+            boxMesh(wGrp, 4, opH, thick * 0.9, gFrameMat, a + 2, sill + opH / 2, 0, { pickId: o.id });
+            boxMesh(wGrp, 4, opH, thick * 0.9, gFrameMat, b - 2, sill + opH / 2, 0, { pickId: o.id });
             const slats = 5, sh = (opH - 2) / slats;
             const slatMeshes = [];
             for (let k = 0; k < slats; k++) {
-              const sm = boxMesh(wGrp, opW - 8, sh - 1.2, 4.5, makeMat(k % 2 ? '#64748b' : '#475569', 'liso', { metalness: 0.4, roughness: 0.35 }), midS, sill + (k + 0.5) * sh, 0, { pickId: o.id });
+              const slatHex = o.doorColor || (k % 2 ? '#64748b' : '#475569');
+              const sm = boxMesh(wGrp, opW - 8, sh - 1.2, 4.5, makeMat(slatHex, 'liso', { metalness: 0.38, roughness: 0.35 }), midS, sill + (k + 0.5) * sh, 0, { pickId: o.id });
               slatMeshes.push({ sm, k });
             }
             animTargets.push((st3) => {
@@ -700,36 +1157,51 @@ var Plan3D = window.Plan3D = (() => {
             });
           } else if (isWin || o.kind === 'balconera' || o.kind === 'correderaDoble') {
             const fD = Math.min(8, thick * 0.65);
-            boxMesh(wGrp, 3.5, opH, fD, matAlum, a + 1.8, sill + opH / 2, 0, { pickId: o.id });
-            boxMesh(wGrp, 3.5, opH, fD, matAlum, b - 1.8, sill + opH / 2, 0, { pickId: o.id });
-            boxMesh(wGrp, opW, 3.5, fD, matAlum, midS, sill + 1.8, 0, { pickId: o.id });
-            boxMesh(wGrp, opW, 3.5, fD, matAlum, midS, zTop - 1.8, 0, { pickId: o.id });
+            const winFHex = o.frameColor || o.doorColor || '';
+            const winFMat = winFHex
+              ? makeMat(winFHex, WOOD_HEX_SET.has(winFHex.toLowerCase()) ? 'madera' : 'liso', { roughness: 0.32, metalness: 0.38 })
+              : matAlum;
+            boxMesh(wGrp, 3.5, opH, fD, winFMat, a + 1.8, sill + opH / 2, 0, { pickId: o.id });
+            boxMesh(wGrp, 3.5, opH, fD, winFMat, b - 1.8, sill + opH / 2, 0, { pickId: o.id });
+            boxMesh(wGrp, opW, 3.5, fD, winFMat, midS, sill + 1.8, 0, { pickId: o.id });
+            boxMesh(wGrp, opW, 3.5, fD, winFMat, midS, zTop - 1.8, 0, { pickId: o.id });
             const inW = opW - 7, inH = opH - 7;
+            const addSash = (parent, sw, sh2, cx, cy, cz) => {
+              const sf = 2.2;
+              boxMesh(parent, sf, sh2, 2.6, winFMat, cx - sw / 2 + sf / 2, cy, cz, { pickId: o.id });
+              boxMesh(parent, sf, sh2, 2.6, winFMat, cx + sw / 2 - sf / 2, cy, cz, { pickId: o.id });
+              boxMesh(parent, Math.max(2, sw - sf * 2), sf, 2.6, winFMat, cx, cy + sh2 / 2 - sf / 2, cz, { pickId: o.id });
+              boxMesh(parent, Math.max(2, sw - sf * 2), sf, 2.6, winFMat, cx, cy - sh2 / 2 + sf / 2, cz, { pickId: o.id });
+              boxMesh(parent, Math.max(2, sw - sf * 2), Math.max(2, sh2 - sf * 2), 1.6, matWinGlass, cx, cy, cz, { cast: false, pickId: o.id });
+            };
             if (o.kind === 'abatible' || o.kind === 'oscilobatiente') {
               const piv = new THREE.Group();
               piv.position.set(a + 3.5, sill + opH / 2, 0);
-              boxMesh(piv, inW, inH, 2.2, matWinGlass, inW / 2, 0, 0, { cast: false, pickId: o.id });
+              addSash(piv, inW, inH, inW / 2, 0, 0);
               wGrp.add(piv);
               animTargets.push((st3) => { piv.rotation.y = -(isWin ? (st3.animWindows || 0) : (st3.animDoors || 0)) * side * 1.1; });
             } else if (o.kind === 'abatible2' || o.kind === 'balconera') {
               const pL = new THREE.Group(), pR = new THREE.Group();
               pL.position.set(a + 3.5, sill + opH / 2, 0);
               pR.position.set(b - 3.5, sill + opH / 2, 0);
-              boxMesh(pL, inW / 2, inH, 2.2, matWinGlass, inW / 4, 0, 0, { cast: false, pickId: o.id });
-              boxMesh(pR, inW / 2, inH, 2.2, matWinGlass, -inW / 4, 0, 0, { cast: false, pickId: o.id });
+              addSash(pL, inW / 2, inH, inW / 4, 0, 0);
+              addSash(pR, inW / 2, inH, -inW / 4, 0, 0);
               wGrp.add(pL); wGrp.add(pR);
               animTargets.push((st3) => {
                 const ang = (isWin ? (st3.animWindows || 0) : (st3.animDoors || 0)) * side * 1.1;
                 pL.rotation.y = -ang; pR.rotation.y = ang;
               });
             } else {
-              boxMesh(wGrp, inW / 2 + 2, inH, 1.8, matWinGlass, midS - inW / 4, sill + opH / 2, -1.2, { cast: false, pickId: o.id });
-              const sl = boxMesh(wGrp, inW / 2 + 2, inH, 1.8, matWinGlass, midS + inW / 4, sill + opH / 2, 1.2, { cast: false, pickId: o.id });
-              if (sl) animTargets.push((st3) => { sl.position.x = midS + inW / 4 - (isWin ? (st3.animWindows || 0) : (st3.animDoors || 0)) * (inW * 0.42); });
+              addSash(wGrp, inW / 2 + 2, inH, midS - inW / 4, sill + opH / 2, -1.2);
+              const slGrp = new THREE.Group();
+              slGrp.position.set(midS + inW / 4, sill + opH / 2, 1.2);
+              addSash(slGrp, inW / 2 + 2, inH, 0, 0, 0);
+              wGrp.add(slGrp);
+              animTargets.push((st3) => { slGrp.position.x = midS + inW / 4 - (isWin ? (st3.animWindows || 0) : (st3.animDoors || 0)) * (inW * 0.42); });
             }
             if (o.shutter === 'manual' || o.shutter === 'electric') {
               const boxH = Math.min(18, opH * 0.22);
-              boxMesh(wGrp, opW, boxH, thick + 1.5, o.shutter === 'electric' ? makeMat('#475569', 'liso') : matAlum, midS, zTop - boxH / 2, 0, { pickId: o.id });
+              boxMesh(wGrp, opW, boxH, thick + 1.5, o.shutter === 'electric' ? makeMat('#475569', 'liso') : winFMat, midS, zTop - boxH / 2, 0, { pickId: o.id });
               const curtain = boxMesh(wGrp, opW - 4, opH - boxH, 2, makeMat('#94a3b8', 'madera'), midS, zTop - boxH - 1, -side * (fD / 2 + 1.2), { pickId: o.id });
               if (curtain) {
                 curtain.scale.y = 0.01;
@@ -741,29 +1213,76 @@ var Plan3D = window.Plan3D = (() => {
               }
             }
           } else {
-            const dMat = o.kind === 'blindada' ? matDoorSec : matDoorWood;
-            boxMesh(wGrp, 3.5, opH, thick + 2, matFrameWood, a + 1.75, sill + opH / 2, 0, { pickId: o.id });
-            boxMesh(wGrp, 3.5, opH, thick + 2, matFrameWood, b - 1.75, sill + opH / 2, 0, { pickId: o.id });
-            boxMesh(wGrp, opW + 2, 3.5, thick + 2, matFrameWood, midS, zTop - 1.75, 0, { pickId: o.id });
-            const leafW = Math.max(6, opW - 7), leafH = Math.max(10, opH - 3.5);
+            const rawDoorHex = o.doorColor || (o.kind === 'blindada' ? '#7c2d12' : '#c49060');
+            const rawFrameHex = o.frameColor || (o.doorColor ? o.doorColor : '#7c583c');
+            const dMat = o.doorColor
+              ? makeMat(rawDoorHex, WOOD_HEX_SET.has(rawDoorHex.toLowerCase()) ? 'madera' : 'liso', { roughness: 0.34 })
+              : (o.kind === 'blindada' ? matDoorSec : matDoorWood);
+            const fMat = (o.frameColor || o.doorColor)
+              ? makeMat(rawFrameHex, WOOD_HEX_SET.has(rawFrameHex.toLowerCase()) ? 'madera' : 'liso', { roughness: 0.38 })
+              : matFrameWood;
+            const hMat = makeMat(o.handleColor || '#18181b', 'liso', { roughness: 0.24, metalness: 0.72 });
+            const dStyle = o.doorStyle || 'lisa';
+
+            // Cerco y tapajuntas en ambas caras del muro
+            boxMesh(wGrp, 3.8, opH, thick + 2.6, fMat, a + 1.9, sill + opH / 2, 0, { pickId: o.id });
+            boxMesh(wGrp, 3.8, opH, thick + 2.6, fMat, b - 1.9, sill + opH / 2, 0, { pickId: o.id });
+            boxMesh(wGrp, opW + 3, 3.8, thick + 2.6, fMat, midS, zTop - 1.9, 0, { pickId: o.id });
+
+            const populateDoorLeaf3D = (parent, lw, lh, cx, handleDir) => {
+              if (dStyle === 'cristal') {
+                boxMesh(parent, lw, lh, 1.8, matWinGlass, cx, 0, 0, { cast: false, pickId: o.id });
+                boxMesh(parent, Math.min(10, lw * 0.2), 4, 3.2, hMat, cx - handleDir * (lw / 2 - 6), lh / 2 - 4, 0, { pickId: o.id });
+                boxMesh(parent, Math.min(10, lw * 0.2), 4, 3.2, hMat, cx - handleDir * (lw / 2 - 6), -lh / 2 + 4, 0, { pickId: o.id });
+              } else if (dStyle === 'vidriera') {
+                const stW = Math.min(11, lw * 0.22), rlH = Math.min(18, lh * 0.12);
+                boxMesh(parent, stW, lh, 4.2, dMat, cx - lw / 2 + stW / 2, 0, 0, { pickId: o.id });
+                boxMesh(parent, stW, lh, 4.2, dMat, cx + lw / 2 - stW / 2, 0, 0, { pickId: o.id });
+                boxMesh(parent, Math.max(4, lw - stW * 2), rlH, 4.2, dMat, cx, lh / 2 - rlH / 2, 0, { pickId: o.id });
+                boxMesh(parent, Math.max(4, lw - stW * 2), rlH + 4, 4.2, dMat, cx, -lh / 2 + (rlH + 4) / 2, 0, { pickId: o.id });
+                const gw = Math.max(4, lw - stW * 2), gh = Math.max(8, lh - rlH * 2 - 4);
+                boxMesh(parent, gw, gh, 1.6, matWinGlass, cx, 2, 0, { cast: false, pickId: o.id });
+                [-gh * 0.18, gh * 0.22].forEach((gy) => boxMesh(parent, gw, 2.0, 2.8, dMat, cx, gy, 0, { pickId: o.id }));
+              } else if (dStyle === 'ranurada') {
+                boxMesh(parent, lw, lh, 4.2, dMat, cx, 0, 0, { pickId: o.id });
+                const grvMat = makeMat('#334155', 'liso', { roughness: 0.55 });
+                [-0.32, -0.11, 0.11, 0.32].forEach((u) => boxMesh(parent, Math.max(4, lw - 3), 1.1, 4.6, grvMat, cx, lh * u, 0, { pickId: o.id }));
+              } else if (dStyle === 'plafones') {
+                boxMesh(parent, lw, lh, 3.8, dMat, cx, 0, 0, { pickId: o.id });
+                const pw = Math.max(8, lw - 18);
+                boxMesh(parent, pw, lh * 0.36, 4.9, dMat, cx, lh * 0.21, 0, { pickId: o.id });
+                boxMesh(parent, pw, lh * 0.32, 4.9, dMat, cx, -lh * 0.23, 0, { pickId: o.id });
+              } else {
+                boxMesh(parent, lw, lh, 4.2, dMat, cx, 0, 0, { pickId: o.id });
+              }
+              // Roseta y manilla en ambas caras de la hoja
+              const hx = cx + handleDir * Math.max(2, lw / 2 - 7.5);
+              const hy = -lh * 0.03;
+              boxMesh(parent, 3.6, 3.6, 6.2, hMat, hx, hy, 0, { pickId: o.id });
+              [-3.4, 3.4].forEach((hz) => boxMesh(parent, 10.5, 1.6, 1.6, hMat, hx - handleDir * 4.2, hy, hz, { pickId: o.id }));
+            };
+
+            const leafW = Math.max(6, opW - 7.6), leafH = Math.max(10, opH - 3.8);
             if (o.kind === 'corredera') {
-              const sl = boxMesh(wGrp, leafW, leafH, 4, dMat, midS, sill + leafH / 2, 0, { pickId: o.id });
-              if (sl) animTargets.push((st3) => { sl.position.x = midS + (o.hinge === 'right' ? 1 : -1) * (st3.animDoors || 0) * (leafW * 0.86); });
+              const slGrp = new THREE.Group();
+              slGrp.position.set(midS, sill + leafH / 2, 0);
+              populateDoorLeaf3D(slGrp, leafW, leafH, 0, o.hinge === 'right' ? -1 : 1);
+              wGrp.add(slGrp);
+              animTargets.push((st3) => { slGrp.position.x = midS + (o.hinge === 'right' ? 1 : -1) * (st3.animDoors || 0) * (leafW * 0.86); });
             } else if (o.kind === 'doble') {
               const pL = new THREE.Group(), pR = new THREE.Group();
-              pL.position.set(a + 3.5, sill + leafH / 2, 0);
-              pR.position.set(b - 3.5, sill + leafH / 2, 0);
-              boxMesh(pL, leafW / 2, leafH, 4.2, dMat, leafW / 4, 0, 0, { pickId: o.id });
-              boxMesh(pR, leafW / 2, leafH, 4.2, dMat, -leafW / 4, 0, 0, { pickId: o.id });
+              pL.position.set(a + 3.8, sill + leafH / 2, 0);
+              pR.position.set(b - 3.8, sill + leafH / 2, 0);
+              populateDoorLeaf3D(pL, leafW / 2, leafH, leafW / 4, 1);
+              populateDoorLeaf3D(pR, leafW / 2, leafH, -leafW / 4, -1);
               wGrp.add(pL); wGrp.add(pR);
               animTargets.push((st3) => { const ang = (st3.animDoors || 0) * side * 1.32; pL.rotation.y = -ang; pR.rotation.y = ang; });
             } else {
               const isRight = o.hinge === 'right';
               const piv = new THREE.Group();
-              piv.position.set(isRight ? b - 3.5 : a + 3.5, sill + leafH / 2, 0);
+              piv.position.set(isRight ? b - 3.8 : a + 3.8, sill + leafH / 2, 0);
               const dir = isRight ? -1 : 1;
-              boxMesh(piv, leafW, leafH, 4.2, dMat, (leafW / 2) * dir, 0, 0, { pickId: o.id });
-              boxMesh(piv, 9, 1.8, 9, matChrome, (leafW - 8) * dir, -leafH * 0.04, 0, { pickId: o.id });
+              populateDoorLeaf3D(piv, leafW, leafH, (leafW / 2) * dir, dir);
               wGrp.add(piv);
               animTargets.push((st3) => { piv.rotation.y = -(st3.animDoors || 0) * side * dir * 1.35; });
             }
@@ -843,6 +1362,37 @@ var Plan3D = window.Plan3D = (() => {
       }
     }
 
+    const mechColors = helpers.MECH_COLORS || DEF_MECH_COLORS;
+    const lTemps = helpers.LIGHT_TEMPS || DEF_LIGHT_TEMPS;
+    const activeWalls = list.filter((e) => e.type === 'wall' && !(e.status === 'demoler' && state3d.hideDemo));
+
+    // Proyección exacta a la cara real del muro más cercano (para enrasar interruptores, enchufes y apliques al milímetro)
+    const mountOnNearestWall = (x, y, fallbackDeg = 0, surfOffset = 0.2) => {
+      let best = null, bestD = Infinity;
+      for (let i = 0; i < activeWalls.length; i++) {
+        const w = activeWalls[i], Lw = wlen(w);
+        if (Lw < 1) continue;
+        const t = clp(((x - w.x1) * (w.x2 - w.x1) + (y - w.y1) * (w.y2 - w.y1)) / (Lw * Lw), 0, 1);
+        const qx = w.x1 + (w.x2 - w.x1) * t, qy = w.y1 + (w.y2 - w.y1) * t;
+        const dAxis = Math.hypot(x - qx, y - qy);
+        const halfT = (w.thick || 15) / 2;
+        if (dAxis < halfT + 26 && dAxis < bestD) {
+          const nx = -(w.y2 - w.y1) / Lw, ny = (w.x2 - w.x1) / Lw;
+          const sd = ((x - qx) * nx + (y - qy) * ny) >= 0 ? 1 : -1;
+          const outX = nx * sd, outY = ny * sd;
+          bestD = dAxis;
+          best = {
+            px: qx + outX * (halfT + surfOffset),
+            py: qy + outY * (halfT + surfOffset),
+            rotY: Math.PI / 2 - Math.atan2(outY, outX),
+          };
+        }
+      }
+      if (best) return best;
+      const rad = ((fallbackDeg || 0) * Math.PI) / 180;
+      return { px: x, py: y, rotY: Math.PI / 2 - rad };
+    };
+
     list.filter((e) => e.type === 'sym').forEach((y) => {
       if (y.installVis === 'oculto') return;
       const d = SYMBOLS[y.kind] || SYMBOLS.enchufe;
@@ -857,7 +1407,6 @@ var Plan3D = window.Plan3D = (() => {
         const grp = new THREE.Group();
         grp.position.set(y.x, 0, y.y);
         addMesh(grp, new THREE.CylinderGeometry(rRad, rRad, rH, 18), rMat, 0, rH / 2, 0, true, true, y.id, 1);
-        // Collarines / abrazaderas en suelo, mitad y techo
         const clampMat = makeMat('#334155', 'liso', { roughness: 0.4, metalness: 0.6 });
         [6, 125, 242].forEach((cy) => addMesh(grp, new THREE.CylinderGeometry(rRad + 1.2, rRad + 1.2, 3, 16), clampMat, 0, cy, 0, false, false, y.id, 1));
         scalableRoot.add(grp);
@@ -874,77 +1423,252 @@ var Plan3D = window.Plan3D = (() => {
         if (state3d.editable && state3d.sel3dId === y.id) selBoxTarget.box = grp;
         return;
       }
+
       const isLightSym = ['luz', 'foco', 'tiraLed', 'aplique'].includes(y.kind);
-      const isSwitchSym = ['interruptor', 'conmutador', 'sensorPres', 'termostato', 'termostatoZona', 'videoportero'].includes(y.kind);
+      const isSwMech = ['interruptor', 'conmutador', 'persiana'].includes(y.kind);
+      const isSockMech = ['enchufe', 'enchufe2', 'enchufeEnc', 'enchufeUsb', 'tv', 'red'].includes(y.kind);
+      const isPanelMech = ['timbre', 'termostato', 'termostatoZona', 'videoportero', 'mandoCentral', 'domotica'].includes(y.kind);
+      const isWallMech3D = isSwMech || isSockMech || isPanelMech;
       const rt = y.route || ((y.height ?? d.h ?? 110) >= 195 ? 'techo' : 'suelo');
       const routeOk = (rt === 'techo' ? state3d.showTecho !== false : state3d.showSuelo !== false);
       const visOk = y.installVis === 'empotrado' ? state3d.showEmpotrado !== false : true;
-      if (isSwitchSym && (state3d.camMode === 'fp' || night || (grpVisible3d(d.group) && routeOk && visOk))) {
-        const zSw = Math.max(30, y.height ?? d.h ?? 110);
-        const swGrp = new THREE.Group();
-        swGrp.position.set(y.x, zSw, y.y);
-        swGrp.rotation.y = -((y.angle || 0) * Math.PI) / 180;
-        const swOn = y.switchOn !== false;
-        boxMesh(swGrp, 9.5, 9.5, 2.2, makeMat('#f8fafc', 'liso', { roughness: 0.25 }), 0, 0, 0, { cast: false, pickId: y.id });
-        boxMesh(swGrp, 5.5, 5.5, 1.4, makeMat(swOn ? '#e2e8f0' : '#94a3b8', 'liso', { roughness: 0.3 }), 0, 0, 1.2, { cast: false, pickId: y.id });
-        const ledDot = new THREE.MeshBasicMaterial({ color: swOn ? 0x10b981 : 0xef4444 });
-        boxMesh(swGrp, 1.8, 1.2, 0.8, ledDot, 0, -2.8, 1.8, { cast: false, pickId: y.id });
-        scalableRoot.add(swGrp);
-        if (state3d.editable && state3d.sel3dId === y.id) selBoxTarget.box = swGrp;
-      } else if (!isLightSym && grpVisible3d(d.group) && routeOk && visOk) {
-        const sz = y.kind === 'maqInt' ? [80, 26, 50] : y.kind === 'maqExt' ? [85, 65, 35] : (y.kind === 'rejImp' || y.kind === 'rejRet') ? [45, 14, 16] : [14, 14, 14];
+      const showArchDetail = state3d.showFurn !== false || state3d.camMode === 'fp' || night;
+
+      if (isWallMech3D && ((showArchDetail && y.installVis !== 'empotrado') || (grpVisible3d(d.group) && routeOk && visOk))) {
+        const zMech = Math.max(18, y.height ?? d.h ?? (isSockMech ? 30 : 110));
+        const wp = mountOnNearestWall(y.x, y.y, y.angle || 0, 0.18);
+        const mechGrp = new THREE.Group();
+        mechGrp.position.set(wp.px, zMech, wp.py);
+        mechGrp.rotation.y = wp.rotY;
+
+        const mKey = y.mechColor || 'blanco';
+        const mHex = y.mechCustomHex || mechColors[mKey]?.hex || '#f8fafc';
+        const isGlass = mKey === 'cristal' || y.mechMode === 'tactil';
+        const isMetal = mKey === 'aluminio' || mKey === 'champagne';
+        const frameMat = makeMat(mHex, 'liso', { roughness: isGlass ? 0.08 : isMetal ? 0.25 : 0.34, metalness: isMetal ? 0.72 : isGlass ? 0.32 : 0.06 });
+        const keyMat = makeMat(mHex, 'liso', { roughness: isGlass ? 0.1 : 0.26, metalness: isMetal ? 0.65 : 0.08 });
+        const pinMat = makeMat('#0f172a', 'liso', { roughness: 0.38, metalness: 0.45 });
+
+        if (isPanelMech) {
+          if (y.kind === 'videoportero' || y.kind === 'domotica') {
+            boxMesh(mechGrp, 18, 12, 1.4, frameMat, 0, 0, 0.7, { cast: false, pickId: y.id });
+            boxMesh(mechGrp, 14, 9, 0.5, makeMat('#090d16', 'liso', { roughness: 0.1, metalness: 0.4 }), 0, 0.3, 1.45, { cast: false, pickId: y.id });
+            boxMesh(mechGrp, 6, 0.7, 0.6, new THREE.MeshBasicMaterial({ color: 0x38bdf8 }), 0, -4.6, 1.48, { cast: false, pickId: y.id });
+          } else if (y.kind === 'timbre') {
+            boxMesh(mechGrp, 8.4, 8.4, 1.0, frameMat, 0, 0, 0.5, { cast: false, pickId: y.id });
+            boxMesh(mechGrp, 3.2, 5.2, 0.7, keyMat, 0, 0, 1.05, { cast: false, pickId: y.id });
+          } else {
+            boxMesh(mechGrp, 10.2, 10.2, 1.3, frameMat, 0, 0, 0.65, { cast: false, pickId: y.id });
+            boxMesh(mechGrp, 7.0, 7.0, 0.5, makeMat('#0f172a', 'liso', { roughness: 0.12 }), 0, 0, 1.32, { cast: false, pickId: y.id });
+            boxMesh(mechGrp, 3.6, 1.2, 0.55, new THREE.MeshBasicMaterial({ color: 0x38bdf8 }), 0, 0.4, 1.36, { cast: false, pickId: y.id });
+          }
+        } else {
+          const rawGangs = helpers.num ? helpers.num(y.gangs, y.kind === 'enchufe2' ? 2 : 1) : (y.gangs || (y.kind === 'enchufe2' ? 2 : 1));
+          const gangs = clp(Math.round(rawGangs || 1), 1, 4);
+          const pitch = 7.1;
+          const totW = gangs * pitch + 1.5;
+          // Marco exterior biselado multi-elemento
+          boxMesh(mechGrp, totW, 8.6, 0.85, frameMat, 0, 0, 0.42, { cast: false, pickId: y.id });
+          boxMesh(mechGrp, totW - 1.2, 7.4, 0.95, pinMat, 0, 0, 0.48, { cast: false, pickId: y.id });
+
+          for (let g = 0; g < gangs; g++) {
+            const gx = -((gangs - 1) * pitch) / 2 + g * pitch;
+            if (isSwMech) {
+              const mode = y.mechMode || (y.kind === 'persiana' ? 'tecla2' : 'tecla1');
+              const swOn = y.switchOn !== false;
+              if (mode === 'regulable') {
+                boxMesh(mechGrp, 5.6, 5.6, 0.55, keyMat, gx, 0, 0.9, { cast: false, pickId: y.id });
+                const knob = new THREE.CylinderGeometry(2.05, 2.2, 1.45, 22);
+                knob.rotateX(Math.PI / 2);
+                addMesh(mechGrp, knob, frameMat, gx, 0, 1.45, false, false, y.id, 1);
+                boxMesh(mechGrp, 0.45, 1.2, 0.4, new THREE.MeshBasicMaterial({ color: swOn ? 0xfbbf24 : 0x64748b }), gx, 1.1, 2.1, { cast: false, pickId: y.id });
+              } else if (mode === 'tactil') {
+                boxMesh(mechGrp, 5.8, 5.8, 0.55, makeMat('#0f172a', 'liso', { roughness: 0.06, metalness: 0.45 }), gx, 0, 0.95, { cast: false, pickId: y.id });
+                const ring = new THREE.TorusGeometry(1.35, 0.24, 8, 22);
+                addMesh(mechGrp, ring, new THREE.MeshBasicMaterial({ color: swOn ? 0x38bdf8 : 0xf59e0b }), gx, 0, 1.26, false, false, y.id, 1);
+              } else if (mode === 'palanca') {
+                boxMesh(mechGrp, 5.6, 5.6, 0.55, keyMat, gx, 0, 0.9, { cast: false, pickId: y.id });
+                const nut = new THREE.CylinderGeometry(0.85, 0.95, 0.6, 14);
+                nut.rotateX(Math.PI / 2);
+                addMesh(mechGrp, nut, matChrome, gx, 0, 1.2, false, false, y.id, 1);
+                const levGrp = new THREE.Group();
+                levGrp.position.set(gx, 0, 1.25);
+                levGrp.rotation.x = swOn ? -0.45 : 0.45;
+                const lev = new THREE.CylinderGeometry(0.32, 0.48, 2.3, 10);
+                lev.rotateX(Math.PI / 2);
+                addMesh(levGrp, lev, matChrome, 0, 0, 1.0, false, false, y.id, 1);
+                mechGrp.add(levGrp);
+              } else {
+                const nKeys = mode === 'tecla3' ? 3 : mode === 'tecla2' ? 2 : 1;
+                const gap = 0.3;
+                const kw = (5.6 - (nKeys - 1) * gap) / nKeys;
+                for (let k = 0; k < nKeys; k++) {
+                  const kx = gx - 2.8 + kw / 2 + k * (kw + gap);
+                  const rkGrp = new THREE.Group();
+                  rkGrp.position.set(kx, 0, 0.95);
+                  rkGrp.rotation.x = swOn ? -0.09 : 0.09;
+                  boxMesh(rkGrp, kw, 5.6, 0.75, keyMat, 0, 0, 0.2, { cast: false, pickId: y.id });
+                  mechGrp.add(rkGrp);
+                }
+                if (night || y.kind === 'persiana') {
+                  boxMesh(mechGrp, 1.5, 0.45, 0.35, new THREE.MeshBasicMaterial({ color: swOn ? 0x10b981 : 0xf59e0b }), gx, -2.1, 1.52, { cast: false, pickId: y.id });
+                }
+              }
+            } else {
+              // Enchufes Schuko, USB-C, Multimedia TV+RJ45 y Estancos IP44
+              const sType = y.socketType || (y.kind === 'enchufeUsb' ? 'usb' : (y.kind === 'tv' || y.kind === 'red') ? 'multimedia' : 'schuko');
+              boxMesh(mechGrp, 5.6, 5.6, 0.55, keyMat, gx, 0, 0.92, { cast: false, pickId: y.id });
+              if (sType === 'estanco') {
+                boxMesh(mechGrp, 5.8, 5.9, 0.85, frameMat, gx, -0.1, 1.38, { cast: false, pickId: y.id });
+                boxMesh(mechGrp, 5.9, 0.8, 1.0, pinMat, gx, 2.6, 1.38, { cast: false, pickId: y.id });
+              } else if (sType === 'multimedia' && (y.kind === 'tv' || (g === 1 && gangs >= 2))) {
+                const coax = new THREE.CylinderGeometry(0.85, 0.85, 0.75, 16);
+                coax.rotateX(Math.PI / 2);
+                addMesh(mechGrp, coax, matChrome, gx, 0, 1.25, false, false, y.id, 1);
+                const coaxHole = new THREE.CylinderGeometry(0.28, 0.28, 0.85, 10);
+                coaxHole.rotateX(Math.PI / 2);
+                addMesh(mechGrp, coaxHole, pinMat, gx, 0, 1.28, false, false, y.id, 1);
+              } else if (sType === 'multimedia' && (y.kind === 'red' || g >= 2)) {
+                [-1.1, 1.1].forEach((rx) => boxMesh(mechGrp, 1.45, 1.35, 0.45, pinMat, gx + rx, -0.3, 1.15, { cast: false, pickId: y.id }));
+              } else {
+                const wy = sType === 'usb' ? 0.55 : 0;
+                const wRad = sType === 'usb' ? 1.82 : 2.1;
+                const rim = new THREE.CylinderGeometry(wRad, wRad, 0.45, 22);
+                rim.rotateX(Math.PI / 2);
+                addMesh(mechGrp, rim, pinMat, gx, wy, 1.05, false, false, y.id, 1);
+                const well = new THREE.CylinderGeometry(wRad - 0.22, wRad - 0.22, 0.52, 22);
+                well.rotateX(Math.PI / 2);
+                addMesh(mechGrp, well, keyMat, gx, wy, 1.08, false, false, y.id, 1);
+                [-0.85, 0.85].forEach((px2) => {
+                  const ph = new THREE.CylinderGeometry(0.28, 0.28, 0.62, 10);
+                  ph.rotateX(Math.PI / 2);
+                  addMesh(mechGrp, ph, pinMat, gx + px2, wy, 1.12, false, false, y.id, 1);
+                });
+                [-wRad + 0.25, wRad - 0.25].forEach((gy) => boxMesh(mechGrp, 0.45, 0.3, 0.65, matChrome, gx, wy + gy, 1.15, { cast: false, pickId: y.id }));
+                if (sType === 'usb') {
+                  [-0.9, 0.9].forEach((ux) => boxMesh(mechGrp, 0.95, 0.34, 0.55, pinMat, gx + ux, -1.9, 1.12, { cast: false, pickId: y.id }));
+                }
+              }
+            }
+          }
+        }
+        scalableRoot.add(mechGrp);
+        if (state3d.editable && state3d.sel3dId === y.id) selBoxTarget.box = mechGrp;
+      } else if (!isLightSym && !isWallMech3D && grpVisible3d(d.group) && routeOk && visOk) {
+        const sz = y.kind === 'maqInt' ? [80, 26, 50] : y.kind === 'maqExt' ? [85, 65, 35] : y.kind === 'aire' ? [86, 28, 22] : y.kind === 'radiador' ? [80, 58, 10] : y.kind === 'cuadro' ? [42, 28, 9] : (y.kind === 'rejImp' || y.kind === 'rejRet') ? [45, 14, 16] : [14, 14, 14];
         const zTop = Math.max(sz[1], y.height ?? d.h);
         const grp = new THREE.Group();
-        grp.position.set(y.x, zTop - sz[1] / 2, y.y);
-        grp.rotation.y = -((y.angle || 0) * Math.PI) / 180;
-        boxMesh(grp, sz[0], sz[1], sz[2], makeMat(col, 'liso', { roughness: 0.35 }), 0, 0, 0, { pickId: y.id });
+        if (d.wall) {
+          const wp = mountOnNearestWall(y.x, y.y, y.angle || 0, sz[2] / 2 + 0.2);
+          grp.position.set(wp.px, zTop - sz[1] / 2, wp.py);
+          grp.rotation.y = wp.rotY;
+        } else {
+          grp.position.set(y.x, zTop - sz[1] / 2, y.y);
+          grp.rotation.y = -((y.angle || 0) * Math.PI) / 180;
+        }
+        boxMesh(grp, sz[0], sz[1], sz[2], makeMat(y.kind === 'aire' || y.kind === 'radiador' || y.kind === 'cuadro' ? '#f8fafc' : col, 'liso', { roughness: 0.32 }), 0, 0, 0, { pickId: y.id });
         if (rt === 'suelo' && zTop <= 40) scene.add(grp);
         else scalableRoot.add(grp);
         if (state3d.editable && state3d.sel3dId === y.id) selBoxTarget.box = grp;
       }
-      if (isLightSym && (night || (grpVisible3d(d.group) && routeOk && visOk))) {
+
+      if (isLightSym && (showArchDetail || (grpVisible3d(d.group) && routeOk && visOk))) {
         const checkLv = Obra && (Obra.isElementLive ? Obra.isElementLive(y, list) : Obra.isCircuitLive(Obra.inferCircuitId(y)));
         const live = night && (!Obra || checkLv);
-        const zL = Math.max(40, (y.height ?? d.h ?? 248) - 4);
-        const lGrp = new THREE.Group();
-        lGrp.position.set(y.x, zL, y.y);
-        lGrp.rotation.y = -((y.angle || 0) * Math.PI) / 180;
-        const bodyMat = makeMat('#cbd5e1', 'liso', { roughness: 0.3, metalness: 0.5 });
+        const ltInfo = lTemps[String(y.lightTemp || (y.kind === 'tiraLed' ? '2700' : '3000'))] || lTemps['3000'] || DEF_LIGHT_TEMPS['3000'];
+        const housingHex = y.mechCustomHex || mechColors[y.mechColor || 'blanco']?.hex || '#f8fafc';
+        const bodyMat = makeMat(housingHex, 'liso', { roughness: 0.28, metalness: 0.45 });
         const emitMat = live
-          ? new THREE.MeshBasicMaterial({ color: y.kind === 'tiraLed' ? 0xffe885 : 0xfff6c2 })
-          : makeMat(night ? '#475569' : '#f8fafc', 'liso', { roughness: 0.35 });
+          ? new THREE.MeshBasicMaterial({ color: ltInfo.num })
+          : makeMat(night ? '#475569' : '#fefce8', 'liso', { roughness: 0.3 });
+        const fStyle = (!y.lightStyle || y.lightStyle === 'auto')
+          ? (y.kind === 'foco' ? 'downlight' : y.kind === 'tiraLed' ? 'lineal' : y.kind === 'aplique' ? 'updown' : 'plafon')
+          : y.lightStyle;
 
-        if (y.kind === 'tiraLed') {
-          boxMesh(lGrp, 92, 2.2, 4, bodyMat, 0, 1.2, 0, { cast: false, pickId: y.id });
-          boxMesh(lGrp, 90, 1.8, 3.2, emitMat, 0, -0.4, 0, { cast: false, pickId: y.id });
-          if (live) {
-            const halo = makeGlowSprite(155, 85, 0xffe082, 0.78);
-            halo.position.set(0, -4, 0);
-            lGrp.add(halo);
+        const lGrp = new THREE.Group();
+        if (y.kind === 'aplique' || fStyle === 'updown') {
+          const zA = Math.max(40, y.height ?? d.h ?? 180);
+          const wp = mountOnNearestWall(y.x, y.y, y.angle || 0, 0.2);
+          lGrp.position.set(wp.px, zA, wp.py);
+          lGrp.rotation.y = wp.rotY;
+          if (fStyle === 'esfera') {
+            boxMesh(lGrp, 8, 8, 1.5, bodyMat, 0, 0, 0.75, { cast: false, pickId: y.id });
+            addMesh(lGrp, new THREE.SphereGeometry(8.5, 18, 18), emitMat, 0, 0, 9.5, false, false, y.id, 1);
+          } else {
+            boxMesh(lGrp, 16, 10.5, 7.5, bodyMat, 0, 0, 3.8, { cast: false, pickId: y.id });
+            boxMesh(lGrp, 13.5, 1.2, 5.5, emitMat, 0, 5.1, 4.0, { cast: false, pickId: y.id });
+            boxMesh(lGrp, 13.5, 1.2, 5.5, emitMat, 0, -5.1, 4.0, { cast: false, pickId: y.id });
           }
-        } else if (y.kind === 'foco') {
-          addMesh(lGrp, new THREE.CylinderGeometry(7.5, 7.5, 2.2, 18), bodyMat, 0, 1, 0, false, false, y.id, 1);
-          addMesh(lGrp, new THREE.CylinderGeometry(5.5, 5.5, 1.6, 18), emitMat, 0, -0.3, 0, false, false, y.id, 1);
           if (live) {
-            const halo = makeGlowSprite(78, 78, 0xfff3b0, 0.82);
-            halo.position.set(0, -4, 0);
-            lGrp.add(halo);
-          }
-        } else if (y.kind === 'aplique') {
-          boxMesh(lGrp, 18, 10, 9, bodyMat, 0, 0, 0, { cast: false, pickId: y.id });
-          boxMesh(lGrp, 15, 11.5, 6, emitMat, 0, 0, 1.5, { cast: false, pickId: y.id });
-          if (live) {
-            const halo = makeGlowSprite(95, 95, 0xffdfa0, 0.8);
-            halo.position.set(0, 0, 8);
+            const halo = makeGlowSprite(96, 115, ltInfo.num, 0.82);
+            halo.position.set(0, 0, 7);
             lGrp.add(halo);
           }
         } else {
-          addMesh(lGrp, new THREE.CylinderGeometry(14, 14, 3.2, 22), bodyMat, 0, 1.8, 0, false, false, y.id, 1);
-          addMesh(lGrp, new THREE.CylinderGeometry(12.5, 11, 3.5, 22), emitMat, 0, -0.8, 0, false, false, y.id, 1);
-          if (live) {
-            const halo = makeGlowSprite(125, 125, 0xffe89e, 0.85);
-            halo.position.set(0, -5, 0);
-            lGrp.add(halo);
+          const zL = Math.max(40, Math.min(249, (y.height ?? d.h ?? 248) - 2));
+          lGrp.position.set(y.x, zL, y.y);
+          lGrp.rotation.y = -((y.angle || 0) * Math.PI) / 180;
+
+          if (fStyle === 'lineal') {
+            boxMesh(lGrp, 92, 2.4, 4.2, bodyMat, 0, 0.8, 0, { cast: false, pickId: y.id });
+            boxMesh(lGrp, 90, 1.8, 3.2, emitMat, 0, -0.6, 0, { cast: false, pickId: y.id });
+            if (live) {
+              const halo = makeGlowSprite(155, 85, ltInfo.num, 0.8);
+              halo.position.set(0, -4, 0);
+              lGrp.add(halo);
+            }
+          } else if (fStyle === 'downlight') {
+            addMesh(lGrp, new THREE.CylinderGeometry(6.8, 6.8, 1.8, 20), bodyMat, 0, 0.8, 0, false, false, y.id, 1);
+            addMesh(lGrp, new THREE.CylinderGeometry(4.8, 4.8, 1.5, 20), emitMat, 0, -0.2, 0, false, false, y.id, 1);
+            if (live) {
+              const halo = makeGlowSprite(78, 78, ltInfo.num, 0.82);
+              halo.position.set(0, -4, 0);
+              lGrp.add(halo);
+            }
+          } else if (fStyle === 'cilindro') {
+            addMesh(lGrp, new THREE.CylinderGeometry(5.5, 5.5, 13, 20), bodyMat, 0, -4.5, 0, true, false, y.id, 1);
+            addMesh(lGrp, new THREE.CylinderGeometry(4.6, 4.6, 1.4, 20), emitMat, 0, -11.1, 0, false, false, y.id, 1);
+            if (live) {
+              const halo = makeGlowSprite(86, 86, ltInfo.num, 0.84);
+              halo.position.set(0, -14, 0);
+              lGrp.add(halo);
+            }
+          } else if (fStyle === 'dobleFoco') {
+            boxMesh(lGrp, 22, 3.2, 12, bodyMat, 0, 0.4, 0, { cast: false, pickId: y.id });
+            [-5.2, 5.2].forEach((fx) => {
+              addMesh(lGrp, new THREE.CylinderGeometry(3.8, 3.8, 1.6, 16), emitMat, fx, -0.9, 0, false, false, y.id, 1);
+            });
+            if (live) {
+              const halo = makeGlowSprite(96, 82, ltInfo.num, 0.84);
+              halo.position.set(0, -4.5, 0);
+              lGrp.add(halo);
+            }
+          } else if (fStyle === 'colgante') {
+            addMesh(lGrp, new THREE.CylinderGeometry(5.5, 5.5, 2.2, 16), bodyMat, 0, 0.8, 0, false, false, y.id, 1);
+            addMesh(lGrp, new THREE.CylinderGeometry(0.4, 0.4, 42, 8), makeMat('#18181b', 'liso'), 0, -20, 0, false, false, y.id, 1);
+            addMesh(lGrp, new THREE.CylinderGeometry(4.5, 10.5, 16, 20), bodyMat, 0, -48, 0, true, false, y.id, 1);
+            addMesh(lGrp, new THREE.CylinderGeometry(9.6, 9.6, 1.6, 20), emitMat, 0, -56, 0, false, false, y.id, 1);
+            if (live) {
+              const halo = makeGlowSprite(105, 105, ltInfo.num, 0.85);
+              halo.position.set(0, -59, 0);
+              lGrp.add(halo);
+            }
+          } else if (fStyle === 'esfera') {
+            addMesh(lGrp, new THREE.CylinderGeometry(6, 6, 2.4, 18), bodyMat, 0, 0.8, 0, false, false, y.id, 1);
+            addMesh(lGrp, new THREE.SphereGeometry(10, 20, 20), emitMat, 0, -9, 0, false, false, y.id, 1);
+            if (live) {
+              const halo = makeGlowSprite(115, 115, ltInfo.num, 0.85);
+              halo.position.set(0, -10, 0);
+              lGrp.add(halo);
+            }
+          } else {
+            addMesh(lGrp, new THREE.CylinderGeometry(14.5, 14.5, 3.4, 24), bodyMat, 0, 1.2, 0, false, false, y.id, 1);
+            addMesh(lGrp, new THREE.CylinderGeometry(13, 12, 2.6, 24), emitMat, 0, -0.9, 0, false, false, y.id, 1);
+            if (live) {
+              const halo = makeGlowSprite(125, 125, ltInfo.num, 0.85);
+              halo.position.set(0, -5, 0);
+              lGrp.add(halo);
+            }
           }
         }
         scalableRoot.add(lGrp);
@@ -962,18 +1686,34 @@ var Plan3D = window.Plan3D = (() => {
       scalableRoot.add(pGrp);
     });
 
-    // Luces puntuales reales en modo noche (calibradas a escala en cm de Three.js r158 con decay=0.35 y agrupadas si hay muchas para fluidez 60fps en iPad)
+    // Luces puntuales reales en modo noche (incluye puntos de luz Y lámparas decorativas / espejos LED / vitrinas, agrupadas <=16 para 60fps en iPad)
     if (night) {
       const rawLights = [];
       list.filter((e) => e.type === 'sym' && e.installVis !== 'oculto' && ['luz', 'foco', 'tiraLed', 'aplique'].includes(e.kind)).forEach((y) => {
         const checkLv = Obra && (Obra.isElementLive ? Obra.isElementLive(y, list) : Obra.isCircuitLive(Obra.inferCircuitId(y)));
         if (Obra && !checkLv) return;
         const d = SYMBOLS[y.kind] || SYMBOLS.luz;
-        const zL = Math.max(40, (y.height ?? d.h ?? 245) - 12);
+        const ltInfo = lTemps[String(y.lightTemp || (y.kind === 'tiraLed' ? '2700' : '3000'))] || lTemps['3000'] || DEF_LIGHT_TEMPS['3000'];
+        const zL = Math.max(40, (y.height ?? d.h ?? 245) - (y.lightStyle === 'colgante' ? 58 : 12));
         const power = y.kind === 'foco' ? 12 : y.kind === 'aplique' ? 13 : y.kind === 'tiraLed' ? 15 : 18;
-        rawLights.push({ x: y.x, y: y.y, z: zL, power, color: y.kind === 'tiraLed' ? 0xffe494 : 0xffdf9e });
+        rawLights.push({ x: y.x, y: y.y, z: zL, power, color: ltInfo.num });
       });
-      // Si hay más de 14 focos/tiras en una misma planta, agrupar los muy cercanos (< 85 cm) para no superar el límite de uniformes WebGL en iPad
+      if (state3d.showFurn !== false) {
+        const lightFurnKinds = helpers.LIGHT_FURN_SET || new Set(['espejoLed', 'lamparaColgante', 'lamparaGlobo', 'lamparaArana', 'ventiladorTecho', 'carrilMagnetico', 'lamparaPie', 'lamparaArco', 'lamparaSobremesa', 'balizaSuelo', 'armarioVitrina']);
+        list.filter((e) => e.type === 'furn' && lightFurnKinds.has(e.kind)).forEach((f) => {
+          if (f.kind === 'armarioVitrina' && f.innerLed === false) return;
+          const checkLv = Obra && (Obra.isElementLive ? Obra.isElementLive(f, list) : Obra.isCircuitLive(Obra.inferCircuitId(f)));
+          if (Obra && !checkLv) return;
+          const stf = helpers.furn3DStyle ? helpers.furn3DStyle(f.kind) : { h: 75, z0: 0 };
+          const fH = f.h3d || stf.h || 75;
+          const fZ0 = f.z0 ?? stf.z0 ?? 0;
+          const ltInfo = lTemps[String(f.lightTemp || '2700')] || lTemps['2700'] || DEF_LIGHT_TEMPS['2700'];
+          const zEmit = Math.max(25, fZ0 + (['lamparaColgante', 'lamparaGlobo', 'lamparaArana', 'ventiladorTecho', 'carrilMagnetico'].includes(f.kind) ? fH * 0.25 : fH * 0.72));
+          const power = ['lamparaSobremesa', 'balizaSuelo', 'armarioVitrina'].includes(f.kind) ? 10 : 15;
+          rawLights.push({ x: f.x, y: f.y, z: zEmit, power, color: ltInfo.num });
+        });
+      }
+      // Si hay más de 14 emisores en una misma planta, agrupar los muy cercanos (< 85 cm) para no superar el límite de uniformes WebGL en iPad
       const emitters = [];
       rawLights.forEach((lt) => {
         const near = rawLights.length > 14 ? emitters.find((e) => Math.hypot(e.x - lt.x, e.y - lt.y) < 85 && Math.abs(e.z - lt.z) < 50) : null;
