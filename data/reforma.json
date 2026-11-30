@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796074699839,
+  "updatedAt": 1796074706415,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -2488,6 +2488,20 @@
           "x": 410,
           "y": 134.9,
           "angle": 90,
+          "note": ""
+        },
+        {
+          "id": "mx3si8sx6lhqq3",
+          "type": "furn",
+          "kind": "mampara",
+          "name": "Mampara fija cristal",
+          "w": 100,
+          "h": 6,
+          "h3d": 200,
+          "z0": 0,
+          "x": 431.8,
+          "y": 85.2,
+          "angle": 0,
           "note": ""
         }
       ],
