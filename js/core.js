@@ -210,6 +210,9 @@ const ICONS = {
   wand: '<path d="M15 4V2M15 16v-2M8 9h2M20 9h2M17.8 11.8L19 13M17.8 6.2L19 5M3 21l9-9M12.2 6.2L11 5"/>',
   building: '<rect x="4" y="3" width="16" height="18" rx="1.5"/><path d="M4 9h16M4 15h16M9 21v-3h6v3"/>',
   smartphone: '<rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M12 18h.01"/>',
+  paperclip: '<path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/>',
+  pdf: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/>',
+  external: '<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>',
 };
 function icon(name, size = 18, cls = '') {
   return `<svg class="ic ${cls}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ''}</svg>`;
@@ -235,9 +238,13 @@ function blankExpense() {
     category: 'General',
     concept: '',
     amount: 0,
+    totalAgreed: null,
     status: 'Pagado',
     invoice: '',
-    remaining: null, // null = calculado automáticamente
+    remaining: null, // importe pendiente de este gasto/proveedor (null = liquidado)
+    attachment: '',
+    attachmentName: '',
+    attachmentMime: '',
     notes: '',
     created: Date.now(),
   };
@@ -300,6 +307,7 @@ function emptyState() {
     project: { name: 'Mi reforma', address: '', start: '', end: '', budget: 0 },
     settings: { theme: 'auto', units: 'm', planTheme: 'paper' },
     categories: [...DEFAULT_CATS],
+    categoryBudgets: {},
     tasks: [],
     expenses: [],
     loan: defaultLoan(),
@@ -541,6 +549,7 @@ const GitHubSync = (() => {
       const map = new Map((merged[k] || []).map((x) => [x.id, x]));
       (locData[k] || []).forEach((x) => { if (x && x.id && !map.has(x.id)) merged[k].push(clone(x)); });
     });
+    merged.categoryBudgets = Object.assign({}, locData.categoryBudgets || {}, merged.categoryBudgets || {});
     return merged;
   }
 
@@ -865,7 +874,7 @@ const GitHubSync = (() => {
     return { fullName: repo.full_name, priv: repo.private, push: !!(repo.permissions && repo.permissions.push) };
   }
 
-  async function uploadRepoBinary(repoRelPath, dataUrl) {
+  async function uploadRepoBinary(repoRelPath, dataUrl, commitLabel = '') {
     if (!isConfigured() || !dataUrl || !dataUrl.startsWith('data:')) return null;
     const b64 = dataUrl.split(',')[1] || '';
     if (!b64) return null;
@@ -877,7 +886,8 @@ const GitHubSync = (() => {
       const chk = await fetch(`${url}?ref=${encodeURIComponent(branch)}&_=${Date.now()}`, { headers: headers(), cache: 'no-store' });
       if (chk.ok) { const j = await chk.json(); existingSha = j.sha || null; }
     } catch (_) {}
-    const payload = { message: `Subir foto de obra (${repoRelPath})`, content: b64, branch };
+    const msg = commitLabel || (repoRelPath.includes('/facturas/') ? `Subir factura / justificante (${repoRelPath})` : `Subir foto de obra (${repoRelPath})`);
+    const payload = { message: msg, content: b64, branch };
     if (existingSha) payload.sha = existingSha;
     const res = await fetch(url, {
       method: 'PUT',
@@ -888,15 +898,40 @@ const GitHubSync = (() => {
     return repoRelPath;
   }
 
-  async function fetchRepoImageDataUrl(repoRelPath) {
+  function inferMimeFromPath(repoRelPath, fallback = 'application/octet-stream') {
+    const p = String(repoRelPath || '').toLowerCase().split('?')[0];
+    if (p.endsWith('.pdf')) return 'application/pdf';
+    if (p.endsWith('.png')) return 'image/png';
+    if (p.endsWith('.webp')) return 'image/webp';
+    if (p.endsWith('.jpg') || p.endsWith('.jpeg')) return 'image/jpeg';
+    return fallback;
+  }
+
+  async function fetchRepoFileDataUrl(repoRelPath, defaultMime = '') {
     if (!cfg.owner || !cfg.repo) return repoRelPath;
+    const mime = defaultMime || inferMimeFromPath(repoRelPath, 'image/jpeg');
     const cleanPath = repoRelPath.replace(/^\/+/, '').split('/').map(encodeURIComponent).join('/');
     const url = `https://api.github.com/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}/contents/${cleanPath}?ref=${encodeURIComponent(cfg.branch || 'main')}`;
     const res = await fetch(url, { headers: headers() });
     if (!res.ok) return repoRelPath;
     const j = await res.json();
-    if (j && j.content) return `data:image/jpeg;base64,${j.content.replace(/\s/g, '')}`;
+    if (j && j.content) return `data:${mime};base64,${j.content.replace(/\s/g, '')}`;
+    // Si el PDF o imagen supera 1 MB, GitHub Contents devuelve sha sin content: leer vía Git Blobs API
+    if (j && j.sha) {
+      try {
+        const bUrl = `https://api.github.com/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}/git/blobs/${encodeURIComponent(j.sha)}`;
+        const bRes = await fetch(bUrl, { headers: headers() });
+        if (bRes.ok) {
+          const bj = await bRes.json();
+          if (bj && bj.content) return `data:${mime};base64,${bj.content.replace(/\s/g, '')}`;
+        }
+      } catch (_) {}
+    }
     return j.download_url || repoRelPath;
+  }
+
+  async function fetchRepoImageDataUrl(repoRelPath) {
+    return fetchRepoFileDataUrl(repoRelPath, 'image/jpeg');
   }
 
   // Al volver a la pestaña / desbloquear móvil o iPad, comprobar siempre primero si hay cambios nuevos en GitHub
@@ -919,7 +954,7 @@ const GitHubSync = (() => {
     get lastSync() { return lastSync; },
     get lastError() { return lastError; },
     isConfigured, saveCfg, pull, push, schedulePush, test, openHistoryModal, markDirty, saveMeta,
-    uploadRepoBinary, fetchRepoImageDataUrl,
+    uploadRepoBinary, fetchRepoImageDataUrl, fetchRepoFileDataUrl,
     on(fn) { subs.push(fn); },
   };
 })();
@@ -980,57 +1015,71 @@ const PhotoStore = (() => {
     });
   }
 
-  function addPending(id) {
+  function normPendingPath(idOrPath) {
+    const s = String(idOrPath || '').trim();
+    if (!s) return '';
+    return s.includes('/') ? s : `data/fotos/${s}.jpg`;
+  }
+
+  function addPending(relPath) {
+    const p = normPendingPath(relPath);
+    if (!p) return;
     const arr = safeJSON(localStorage.getItem(PENDING_KEY)) || [];
-    if (!arr.includes(id)) {
-      arr.push(id);
+    if (!arr.includes(p)) {
+      arr.push(p);
       try { localStorage.setItem(PENDING_KEY, JSON.stringify(arr)); } catch (_) {}
     }
   }
 
-  function removePending(id) {
-    const arr = (safeJSON(localStorage.getItem(PENDING_KEY)) || []).filter((x) => x !== id);
+  function removePending(relPath) {
+    const p = normPendingPath(relPath);
+    const arr = (safeJSON(localStorage.getItem(PENDING_KEY)) || []).filter((x) => normPendingPath(x) !== p);
     try { localStorage.setItem(PENDING_KEY, JSON.stringify(arr)); } catch (_) {}
   }
 
-  async function savePhoto(dataUrl, customId = null) {
+  async function saveAttachment(dataUrl, { customId = null, folder = 'data/facturas', ext = 'pdf' } = {}) {
     if (!dataUrl) return '';
     if (!dataUrl.startsWith('data:')) return dataUrl;
-    const id = customId || ('f_' + uid());
-    const relPath = `data/fotos/${id}.jpg`;
+    const cleanExt = String(ext || 'pdf').toLowerCase().replace(/[^a-z0-9]/g, '') || 'pdf';
+    const id = customId || ('doc_' + uid());
+    const relPath = `${folder.replace(/\/+$/, '')}/${id}.${cleanExt}`;
     await putLocal(relPath, dataUrl);
     if (GitHubSync.isConfigured() && navigator.onLine !== false) {
       try {
         await GitHubSync.uploadRepoBinary(relPath, dataUrl);
-        removePending(id);
+        removePending(relPath);
         return relPath;
       } catch (_) {
-        addPending(id);
+        addPending(relPath);
         return relPath;
       }
     }
-    if (GitHubSync.isConfigured()) addPending(id);
+    if (GitHubSync.isConfigured()) addPending(relPath);
     return relPath;
+  }
+
+  async function savePhoto(dataUrl, customId = null) {
+    return saveAttachment(dataUrl, { customId: customId || ('f_' + uid()), folder: 'data/fotos', ext: 'jpg' });
   }
 
   async function flushPending() {
     if (!GitHubSync.isConfigured() || navigator.onLine === false) return 0;
     const arr = safeJSON(localStorage.getItem(PENDING_KEY)) || [];
     let uploaded = 0;
-    for (const id of arr) {
-      const relPath = `data/fotos/${id}.jpg`;
+    for (const raw of arr) {
+      const relPath = normPendingPath(raw);
       const dataUrl = await getLocal(relPath);
-      if (!dataUrl) { removePending(id); continue; }
+      if (!dataUrl) { removePending(relPath); continue; }
       try {
         await GitHubSync.uploadRepoBinary(relPath, dataUrl);
-        removePending(id);
+        removePending(relPath);
         uploaded++;
       } catch (_) {}
     }
     return uploaded;
   }
 
-  async function resolve(ref) {
+  async function resolve(ref, mimeHint = '') {
     if (!ref) return '';
     if (ref.startsWith('data:') || ref.startsWith('blob:') || /^https?:/i.test(ref)) return ref;
     const cached = await getLocal(ref);
@@ -1050,15 +1099,103 @@ const PhotoStore = (() => {
         return dataUrl;
       }
     } catch (_) {}
-    // Respaldo para repositorios privados usando API de GitHub
+    // Respaldo para repositorios privados o recién subidos usando API de GitHub
     if (GitHubSync.isConfigured()) {
       try {
-        const apiSrc = await GitHubSync.fetchRepoImageDataUrl(ref);
+        const apiSrc = await GitHubSync.fetchRepoFileDataUrl(ref, mimeHint);
         if (apiSrc && apiSrc.startsWith('data:')) await putLocal(ref, apiSrc);
         return apiSrc;
       } catch (_) {}
     }
     return ref;
+  }
+
+  function dataUrlToBlob(dataUrl, fallbackMime = 'application/octet-stream') {
+    if (!dataUrl || typeof dataUrl !== 'string' || !dataUrl.startsWith('data:')) return null;
+    const comma = dataUrl.indexOf(',');
+    if (comma < 0) return null;
+    const head = dataUrl.slice(5, comma);
+    const mime = (head.split(';')[0] || fallbackMime).trim();
+    const b64 = dataUrl.slice(comma + 1).replace(/\s/g, '');
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new Blob([bytes], { type: mime });
+  }
+
+  function isPdfRef(ref, mime = '') {
+    if (/pdf/i.test(String(mime || ''))) return true;
+    const s = String(ref || '');
+    return /^data:application\/pdf/i.test(s) || /\.pdf(\?|#|$)/i.test(s);
+  }
+
+  function openAttachmentModal(ref, { title = 'Factura / Justificante', fileName = '', mime = '', subtitle = '' } = {}) {
+    if (!ref) return;
+    let activeBlobUrl = null;
+    Modal.open({
+      title: esc(title || 'Factura / Justificante'),
+      wide: true,
+      onClose: () => {
+        if (activeBlobUrl) { URL.revokeObjectURL(activeBlobUrl); activeBlobUrl = null; }
+      },
+      body: `<div id="attViewerHost" style="min-height:240px;display:grid;place-items:center"><span class="muted small">Cargando documento…</span></div>`,
+      foot: `<div id="attViewerFoot" style="display:flex;gap:8px;flex-wrap:wrap;width:100%;justify-content:flex-end"><button class="btn primary" data-modal-close>Cerrar</button></div>`,
+      async onOpen(card) {
+        const host = $('#attViewerHost', card);
+        const foot = $('#attViewerFoot', card);
+        try {
+          const isPdfHint = isPdfRef(ref, mime) || isPdfRef(fileName, mime);
+          const resolved = await resolve(ref, isPdfHint ? 'application/pdf' : (mime || ''));
+          if (!host.isConnected) return;
+          const isPdf = isPdfHint || isPdfRef(resolved, mime);
+          const dlMime = isPdf ? 'application/pdf' : (mime || 'image/jpeg');
+          const safeName = (fileName || title || (isPdf ? 'factura.pdf' : 'justificante.jpg')).replace(/[\\/:*?"<>|]+/g, '_');
+          const finalName = isPdf && !/\.pdf$/i.test(safeName) ? safeName + '.pdf' : (!isPdf && !/\.(jpg|jpeg|png|webp)$/i.test(safeName) ? safeName + '.jpg' : safeName);
+
+          let viewUrl = resolved;
+          let blobObj = null;
+          if (resolved && resolved.startsWith('data:')) {
+            blobObj = dataUrlToBlob(resolved, dlMime);
+            if (blobObj) {
+              activeBlobUrl = URL.createObjectURL(blobObj);
+              viewUrl = activeBlobUrl;
+            }
+          }
+
+          if (!viewUrl) throw new Error('No se encontró el archivo adjunto.');
+
+          if (isPdf) {
+            host.style.display = 'block';
+            host.innerHTML = `
+              ${subtitle ? `<div class="muted small" style="margin-bottom:8px">${esc(subtitle)}</div>` : ''}
+              <div class="pdf-viewer-frame">
+                <iframe src="${esc(viewUrl)}#toolbar=1&view=FitH" title="${esc(finalName)}"></iframe>
+              </div>
+              <p class="muted small" style="margin:8px 0 0">${icon('info', 14)} En iPad / iPhone también puedes pulsar <b>Abrir a pantalla completa</b> para leer todas las páginas o compartir el PDF.</p>`;
+          } else {
+            host.style.display = 'block';
+            host.innerHTML = `
+              ${subtitle ? `<div class="muted small" style="margin-bottom:8px">${esc(subtitle)}</div>` : ''}
+              <img src="${esc(viewUrl)}" alt="${esc(finalName)}" style="width:100%;max-height:72vh;object-fit:contain;border-radius:10px;display:block;background:var(--surface-2)">`;
+          }
+
+          foot.innerHTML = `
+            <a class="btn" href="${esc(viewUrl)}" target="_blank" rel="noopener">${icon('external', 15)} Abrir a pantalla completa</a>
+            <button class="btn" id="attDownloadBtn">${icon('download', 15)} Descargar (${esc(finalName)})</button>
+            <button class="btn primary" data-modal-close>Cerrar</button>`;
+          $('#attDownloadBtn', foot)?.addEventListener('click', () => {
+            if (blobObj) download(finalName, blobObj, dlMime);
+            else {
+              const a = document.createElement('a');
+              a.href = viewUrl; a.download = finalName; a.target = '_blank';
+              document.body.appendChild(a); a.click(); a.remove();
+            }
+          });
+        } catch (err) {
+          host.innerHTML = `<div class="danger-txt small">No se pudo abrir el documento: ${esc(err.message || 'Error')}</div>`;
+        }
+      },
+    });
   }
 
   function hydrate(container = document) {
@@ -1091,11 +1228,18 @@ const PhotoStore = (() => {
         }
       }
     }
+    for (const e of (Store.state.expenses || [])) {
+      if (e.attachment && e.attachment.startsWith('data:')) {
+        const isP = isPdfRef(e.attachment, e.attachmentMime);
+        e.attachment = await saveAttachment(e.attachment, { customId: 'fac_' + e.id, folder: 'data/facturas', ext: isP ? 'pdf' : 'jpg' });
+        moved++;
+      }
+    }
     if (moved > 0) Store.saveNow();
     return moved;
   }
 
-  return { savePhoto, resolve, hydrate, flushPending, externalizeInlinePhotos };
+  return { savePhoto, saveAttachment, resolve, hydrate, flushPending, externalizeInlinePhotos, openAttachmentModal, isPdfRef, dataUrlToBlob };
 })();
 
 /* ---------- Almacenamiento ---------- */
@@ -1148,6 +1292,10 @@ const Store = {
       n.amount = num(n.amount, 0);
       n.category = ensureCat(n.category) || 'General';
       n.remaining = (n.remaining === '' || n.remaining === null || n.remaining === undefined) ? null : num(n.remaining, null);
+      n.totalAgreed = (n.totalAgreed === '' || n.totalAgreed === null || n.totalAgreed === undefined) ? null : num(n.totalAgreed, null);
+      n.attachment = String(n.attachment || '');
+      n.attachmentName = String(n.attachmentName || '');
+      n.attachmentMime = String(n.attachmentMime || '');
       return n;
     });
     d.loan = Object.assign({}, defaultLoan(), d.loan || {});
@@ -1159,6 +1307,13 @@ const Store = {
     if (!Array.isArray(d.electrical.circuits) || !d.electrical.circuits.length) d.electrical.circuits = defE.circuits;
     ['diary', 'contacts', 'materials', 'quotes'].forEach((k) => { if (!Array.isArray(d[k])) d[k] = []; });
     d.quotes.forEach((q) => { if (q && q.category) q.category = ensureCat(q.category); });
+    const rawBudgets = (d.categoryBudgets && typeof d.categoryBudgets === 'object' && !Array.isArray(d.categoryBudgets)) ? d.categoryBudgets : {};
+    d.categoryBudgets = {};
+    Object.entries(rawBudgets).forEach(([k, v]) => {
+      const c = ensureCat(k);
+      const val = num(v, 0);
+      if (c && val > 0) d.categoryBudgets[c] = (d.categoryBudgets[c] || 0) + val;
+    });
     d.categories = canonCats;
     if (!Array.isArray(d.plans) || !d.plans.length) d.plans = base.plans;
     d.plans.forEach((p) => {
@@ -1266,6 +1421,10 @@ const Store = {
     (s.tasks || []).forEach((x) => { if (x.category === oldName) x.category = finalName; });
     (s.expenses || []).forEach((x) => { if (x.category === oldName) x.category = finalName; });
     (s.quotes || []).forEach((x) => { if (x.category === oldName) x.category = finalName; });
+    if (s.categoryBudgets && s.categoryBudgets[oldName] !== undefined) {
+      s.categoryBudgets[finalName] = (num(s.categoryBudgets[finalName], 0) || 0) + num(s.categoryBudgets[oldName], 0);
+      if (oldName !== finalName) delete s.categoryBudgets[oldName];
+    }
     this.save();
     return finalName;
   },
@@ -1278,8 +1437,45 @@ const Store = {
     (s.tasks || []).forEach((x) => { if (x.category === name) x.category = target; });
     (s.expenses || []).forEach((x) => { if (x.category === name) x.category = target; });
     (s.quotes || []).forEach((x) => { if (x.category === name) x.category = target; });
+    if (s.categoryBudgets && s.categoryBudgets[name] !== undefined) {
+      delete s.categoryBudgets[name];
+    }
     this.save();
     return target;
+  },
+  setCategoryBudget(cat, amount) {
+    const s = this.state;
+    if (!s) return;
+    if (!s.categoryBudgets || typeof s.categoryBudgets !== 'object') s.categoryBudgets = {};
+    const all = this.allCategories();
+    const canon = all.find((c) => c.toLowerCase() === String(cat || '').trim().toLowerCase()) || String(cat || '').trim();
+    if (!canon) return;
+    const val = Math.max(0, num(amount, 0));
+    Object.keys(s.categoryBudgets).forEach((k) => {
+      if (k.toLowerCase() === canon.toLowerCase() && k !== canon) delete s.categoryBudgets[k];
+    });
+    if (val > 0) s.categoryBudgets[canon] = val;
+    else delete s.categoryBudgets[canon];
+    this.save();
+  },
+  categoryBudgetInfo(cat) {
+    const s = this.state;
+    if (!s || !cat) return { amount: 0, source: '' };
+    const low = String(cat).trim().toLowerCase();
+    const cb = s.categoryBudgets || {};
+    for (const [k, v] of Object.entries(cb)) {
+      if (k.toLowerCase() === low && num(v, 0) > 0) return { amount: num(v, 0), source: 'manual' };
+    }
+    const qSum = (s.quotes || []).filter((q) => q && q.status === 'Elegido' && String(q.category || '').trim().toLowerCase() === low)
+      .reduce((a, q) => a + num(q.amount, 0), 0);
+    if (qSum > 0) return { amount: qSum, source: 'quote' };
+    const tSum = (s.tasks || []).filter((t) => t && String(t.category || '').trim().toLowerCase() === low)
+      .reduce((a, t) => a + num(t.costEst, 0), 0);
+    if (tSum > 0) return { amount: tSum, source: 'tasks' };
+    return { amount: 0, source: '' };
+  },
+  getCategoryBudget(cat) {
+    return this.categoryBudgetInfo(cat).amount;
   },
   on(fn) { this._subs.push(fn); },
   emit(fromRemote = false) { this._subs.forEach((f) => { try { f(fromRemote); } catch (e) { console.error(e); } }); },

@@ -14,8 +14,19 @@ const App = {
     $('#logoIcon').innerHTML = icon('home', 22);
     const mbLogo = $('#mbLogoIcon'); if (mbLogo) mbLogo.innerHTML = icon('home', 16);
     const mbSet = $('#mbSettings'); if (mbSet) mbSet.innerHTML = icon('settings', 19);
+    const mbSrch = $('#mbSearch'); if (mbSrch) mbSrch.innerHTML = icon('search', 18);
     $$('[data-ic]').forEach((el) => { el.outerHTML = icon(el.dataset.ic, 20); });
     Tasks.init(); Expenses.init(); Plan.init(); Obra.init(); Dashboard.init(); Settings.init();
+
+    const openSearch = () => this.openGlobalSearch();
+    $('#sidebarSearchBtn')?.addEventListener('click', openSearch);
+    $('#mbSearch')?.addEventListener('click', openSearch);
+    document.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        openSearch();
+      }
+    });
 
     const onSyncClick = () => {
       if (GitHubSync.isConfigured()) GitHubSync.push({ silent: false });
@@ -98,6 +109,168 @@ const App = {
   openTask(id) {
     if (this.current !== 'tareas') location.hash = '#tareas';
     setTimeout(() => Tasks.open(id), 40);
+  },
+
+  openGlobalSearch(initialQuery = '') {
+    Modal.open({
+      title: 'Buscador global de la obra',
+      wide: true,
+      body: `
+        <div class="gsearch-box">
+          ${icon('search', 18)}
+          <input id="gsInput" value="${esc(initialQuery)}" placeholder="Busca facturas, proveedores, gastos, PDF, tareas, materiales, gremios o estancias…" autocomplete="off">
+        </div>
+        <div id="gsResults" class="gsearch-results"></div>`,
+      foot: `<span class="muted small" style="margin-right:auto">Atajo rápido: <b>Ctrl + K</b></span><button class="btn primary" data-modal-close>Cerrar</button>`,
+      onOpen(card) {
+        const inp = $('#gsInput', card);
+        const host = $('#gsResults', card);
+        const norm = (v) => String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+        const renderHits = () => {
+          const s = Store.state;
+          const qRaw = inp.value.trim();
+          const q = norm(qRaw);
+          const matchAny = (arr) => arr.some((x) => norm(x).includes(q));
+
+          const sections = [];
+
+          // 1. Gastos y Facturas (PDF / Foto)
+          const expHits = (s.expenses || []).filter((e) => {
+            if (!q) return !!(e.attachment || Expenses.expenseMetrics(e).pending > 0);
+            return matchAny([e.concept, e.category, e.origin, e.invoice, e.attachmentName, e.notes, e.date, e.status]);
+          }).slice(0, q ? 12 : 5);
+          if (expHits.length) {
+            sections.push(`<div class="gs-sec">
+              <div class="gs-sec-title">${icon('receipt', 14)} <span>${q ? 'Gastos y Facturas' : 'Facturas adjuntas y pagos pendientes'} (${expHits.length})</span></div>
+              ${expHits.map((e) => {
+                const m = Expenses.expenseMetrics(e);
+                const isP = e.attachment && PhotoStore.isPdfRef(e.attachment, e.attachmentMime);
+                return `<div class="gs-item" data-gs="expense" data-id="${esc(e.id)}">
+                  <div class="gs-main">
+                    <b>${esc(e.concept || e.category || 'Gasto')}</b>
+                    <small><span class="tagc" style="--c:${catColor(e.category)}">${esc(e.category || 'General')}</span> ${e.origin ? '· ' + esc(e.origin) + ' ' : ''}${e.invoice ? '· Factura ' + esc(e.invoice) + ' ' : ''}· ${esc(fmtDate(e.date) || '')}</small>
+                  </div>
+                  <div class="gs-right">
+                    ${e.attachment ? `<button type="button" class="att-chip ${isP ? 'pdf' : 'img'}" data-gs-att="${esc(e.id)}">${icon(isP ? 'pdf' : 'image', 13)}<span>Ver ${isP ? 'PDF' : 'Foto'}</span></button>` : ''}
+                    <div class="gs-amt"><b>${fmtMoney2(m.paid)}</b>${m.pending > 0 ? `<small class="warn-txt">+${fmtMoney2(m.pending)} pend.</small>` : ''}</div>
+                  </div>
+                </div>`;
+              }).join('')}
+            </div>`);
+          }
+
+          // 2. Tareas
+          const taskHits = (s.tasks || []).filter((t) => {
+            if (!q) return t.status !== 'hecho' && (t.priority === 'urgente' || t.priority === 'alta');
+            return matchAny([t.title, t.category, t.zone, t.provider, t.desc, ...(t.tags || []), ...(t.subtasks || []).map((x) => x.text)]);
+          }).slice(0, q ? 8 : 4);
+          if (taskHits.length) {
+            sections.push(`<div class="gs-sec">
+              <div class="gs-sec-title">${icon('tasks', 14)} <span>${q ? 'Tareas' : 'Tareas prioritarias'} (${taskHits.length})</span></div>
+              ${taskHits.map((t) => `<button type="button" class="gs-item" data-gs="task" data-id="${esc(t.id)}">
+                <div class="gs-main">
+                  <b>${esc(t.title)}</b>
+                  <small><span class="tagc" style="--c:${catColor(t.category)}">${esc(t.category)}</span> ${t.zone ? '· ' + esc(t.zone) + ' ' : ''}${t.due ? '· ' + relDue(t.due) : ''}</small>
+                </div>
+                <span class="pill" style="--c:${Tasks.statusOf(t.status).color}">${esc(Tasks.statusOf(t.status).label)}</span>
+              </button>`).join('')}
+            </div>`);
+          }
+
+          if (q) {
+            // 3. Materiales
+            const matHits = (s.materials || []).filter((m) => matchAny([m.name, m.zone, m.store, m.ref, m.status, m.notes])).slice(0, 6);
+            if (matHits.length) {
+              sections.push(`<div class="gs-sec">
+                <div class="gs-sec-title">${icon('box', 14)} <span>Materiales (${matHits.length})</span></div>
+                ${matHits.map((m) => `<button type="button" class="gs-item" data-gs="mat" data-q="${esc(m.name)}">
+                  <div class="gs-main"><b>${esc(m.name)}</b><small>${esc(m.zone || 'Sin zona')}${m.store ? ' · ' + esc(m.store) : ''}${m.ref ? ' · ' + esc(m.ref) : ''}</small></div>
+                  <div class="gs-right"><b>${fmtMoney2(num(m.qty) * num(m.unitPrice))}</b></div>
+                </button>`).join('')}
+              </div>`);
+            }
+
+            // 4. Presupuestos y Contactos
+            const quoteHits = (s.quotes || []).filter((x) => matchAny([x.provider, x.category, x.includes, x.excludes, x.status])).slice(0, 5);
+            const contactHits = (s.contacts || []).filter((c) => matchAny([c.name, c.role, c.phone, c.email, c.notes])).slice(0, 5);
+            if (quoteHits.length || contactHits.length) {
+              sections.push(`<div class="gs-sec">
+                <div class="gs-sec-title">${icon('phone', 14)} <span>Presupuestos y Gremios (${quoteHits.length + contactHits.length})</span></div>
+                ${quoteHits.map((x) => `<button type="button" class="gs-item" data-gs="quote">
+                  <div class="gs-main"><b>Presupuesto · ${esc(x.provider)}</b><small>${esc(x.category)} · ${esc(x.status || 'En estudio')}</small></div>
+                  <b>${fmtMoney2(x.amount)}</b>
+                </button>`).join('')}
+                ${contactHits.map((c) => `<button type="button" class="gs-item" data-gs="contact" data-q="${esc(c.name)}">
+                  <div class="gs-main"><b>${esc(c.name)}</b><small>${esc(c.role || 'Gremio')}${c.phone ? ' · ' + esc(c.phone) : ''}</small></div>
+                  <span class="muted small">Contacto</span>
+                </button>`).join('')}
+              </div>`);
+            }
+
+            // 5. Diario de obra y Planos / Estancias
+            const diaryHits = (s.diary || []).filter((d) => matchAny([d.title, d.zone, d.phase, d.notes, d.date])).slice(0, 5);
+            const planHits = [];
+            (s.plans || []).forEach((p) => {
+              if (matchAny([p.name, p.level])) planHits.push({ planId: p.id, title: p.name, sub: `Planta completa · ${(p.elements || []).length} elementos` });
+              (p.elements || []).forEach((el) => {
+                if (el.type === 'room' && matchAny([el.name, el.floor, el.note])) planHits.push({ planId: p.id, title: el.name || 'Estancia', sub: `Estancia en ${p.name}` });
+                else if (el.type === 'pin' && matchAny([el.label, el.note])) planHits.push({ planId: p.id, title: el.label || 'Chincheta', sub: `Anotación en ${p.name}` });
+              });
+            });
+            if (diaryHits.length || planHits.length) {
+              sections.push(`<div class="gs-sec">
+                <div class="gs-sec-title">${icon('plan', 14)} <span>Planos y Diario de obra (${diaryHits.length + Math.min(6, planHits.length)})</span></div>
+                ${diaryHits.map((d) => `<button type="button" class="gs-item" data-gs="diary" data-id="${esc(d.id)}">
+                  <div class="gs-main"><b>${esc(d.title || 'Entrada de diario')}</b><small>${fmtDate(d.date, true)}${d.zone ? ' · ' + esc(d.zone) : ''}</small></div>
+                  <span class="muted small">${d.photo ? 'Con foto' : 'Nota'}</span>
+                </button>`).join('')}
+                ${planHits.slice(0, 6).map((ph) => `<button type="button" class="gs-item" data-gs="plan" data-pid="${esc(ph.planId)}">
+                  <div class="gs-main"><b>${esc(ph.title)}</b><small>${esc(ph.sub)}</small></div>
+                  <span class="muted small">Abrir plano</span>
+                </button>`).join('')}
+              </div>`);
+            }
+          }
+
+          host.innerHTML = sections.length
+            ? sections.join('')
+            : `<div class="empty" style="padding:28px 12px">${icon('search', 34)}<h3>Sin coincidencias para «${esc(qRaw)}»</h3><p>Prueba por proveedor, partida, importe, nº de factura, material o estancia.</p></div>`;
+        };
+
+        renderHits();
+        setTimeout(() => { inp.focus(); inp.select(); }, 25);
+        inp.addEventListener('input', renderHits);
+
+        host.addEventListener('click', (ev) => {
+          const attBtn = ev.target.closest('[data-gs-att]');
+          if (attBtn) {
+            ev.stopPropagation();
+            const expItem = (Store.state.expenses || []).find((x) => x.id === attBtn.dataset.gsAtt);
+            Modal.close();
+            if (expItem) setTimeout(() => Expenses.openExpenseAttachment(expItem), 40);
+            return;
+          }
+          const row = ev.target.closest('[data-gs]');
+          if (!row) return;
+          const kind = row.dataset.gs;
+          const id = row.dataset.id;
+          Modal.close();
+          if (kind === 'expense') Expenses.focusExpense(id, 'edit');
+          else if (kind === 'task') App.openTask(id);
+          else if (kind === 'mat') Obra.openTab('materials', row.dataset.q || '');
+          else if (kind === 'quote') Obra.openTab('quotes', '');
+          else if (kind === 'contact') Obra.openTab('contacts', row.dataset.q || '');
+          else if (kind === 'diary') setTimeout(() => Obra.viewDiaryItem(id), 40);
+          else if (kind === 'plan') {
+            Store.state.activePlan = row.dataset.pid;
+            Store.save();
+            location.hash = '#plano';
+            setTimeout(() => Plan.switchPlan && Plan.switchPlan(row.dataset.pid), 40);
+          }
+        });
+      },
+    });
   },
 
   applyTheme() {

@@ -7,6 +7,54 @@ const Dashboard = (() => {
   function init() {
     root = $('#view-resumen');
     root.addEventListener('click', (e) => {
+      const qa = e.target.closest('[data-qa]');
+      if (qa) {
+        const act = qa.dataset.qa;
+        if (act === 'newExpense') Expenses.openForm(null);
+        else if (act === 'newPhoto') Obra.openDiaryModal(null);
+        else if (act === 'newTask') {
+          const t = Tasks.create();
+          App.openTask(t.id);
+        } else if (act === 'walk3d') {
+          location.hash = '#plano';
+          setTimeout(() => $('[data-pa="walk3d"]')?.click(), 70);
+        } else if (act === 'search') {
+          App.openGlobalSearch('');
+        } else if (act === 'partidas') {
+          Expenses.openCategoriesModal();
+        } else if (act === 'materials') {
+          Obra.openTab('materials', '');
+        } else if (act === 'diary') {
+          Obra.openTab('diary', '');
+        } else if (act === 'contacts') {
+          Obra.openTab('contacts', '');
+        }
+        return;
+      }
+      const payBtn = e.target.closest('[data-pay-exp]');
+      if (payBtn) {
+        e.stopPropagation();
+        const item = (Store.state.expenses || []).find((x) => x.id === payBtn.dataset.payExp);
+        if (item) Expenses.openPayPendingModal(item);
+        return;
+      }
+      const attBtn = e.target.closest('[data-view-exp-att]');
+      if (attBtn) {
+        e.stopPropagation();
+        const item = (Store.state.expenses || []).find((x) => x.id === attBtn.dataset.viewExpAtt);
+        if (item) Expenses.openExpenseAttachment(item);
+        return;
+      }
+      const diaryBtn = e.target.closest('[data-diary-id]');
+      if (diaryBtn) {
+        Obra.viewDiaryItem(diaryBtn.dataset.diaryId);
+        return;
+      }
+      const catFilter = e.target.closest('[data-cat-filter]');
+      if (catFilter) {
+        Expenses.filterByCategory(catFilter.dataset.catFilter);
+        return;
+      }
       const p = e.target.closest('[data-plan-id]');
       if (p) {
         e.stopPropagation();
@@ -36,39 +84,62 @@ const Dashboard = (() => {
     const blocked = tasks.filter((t) => t.status === 'bloqueada').length;
     const overdue = open.filter((t) => t.due && daysUntil(t.due) < 0);
     const week = open.filter((t) => t.due && daysUntil(t.due) >= 0 && daysUntil(t.due) <= 7);
-    const upcoming = open.filter((t) => t.due).sort((a, b) => a.due.localeCompare(b.due)).slice(0, 7);
+    const upcoming = open.filter((t) => t.due).sort((a, b) => a.due.localeCompare(b.due)).slice(0, 6);
 
-    // Gastos reales desde el módulo de Gastos (o fallback a tareas si aún no hay gastos)
+    // Gastos reales + fraccionados + hipoteca autopromotor
     const exp = Expenses.totals();
+    const loanCalc = Expenses.computeLoan();
     const useExp = exp.count > 0;
-    const est = useExp ? exp.total : tasks.reduce((a, t) => a + (+t.costEst || 0), 0);
     const real = useExp ? exp.paid : tasks.reduce((a, t) => a + (+t.costReal || 0), 0);
+    const pendingPay = useExp ? exp.pending : 0;
     const forecast = useExp ? exp.total : tasks.reduce((a, t) => a + (+t.costReal || +t.costEst || 0), 0);
-    const budget = +P.budget || 0;
+    const budget = num(P.budget, 0) || num(s.loan?.capital, 0);
     const dEnd = P.end ? daysUntil(P.end) : null;
     const totalDays = P.start && P.end ? Math.max(1, daysUntil(P.end) - daysUntil(P.start)) : null;
     const elapsed = P.start && P.end ? clamp(-daysUntil(P.start) / totalDays, 0, 1) : null;
 
-    const cats = {};
+    // Consolidar avance, presupuesto objetivo y semáforo por partida
+    const allCats = Store.allCategories();
+    const catsMap = new Map();
+    const getCatBucket = (rawName) => {
+      const clean = String(rawName || '').trim() || 'General';
+      const canon = allCats.find((c) => c.toLowerCase() === clean.toLowerCase()) || clean;
+      if (!catsMap.has(canon)) catsMap.set(canon, { n: 0, d: 0, paid: 0, pending: 0, committed: 0, budget: Store.getCategoryBudget(canon), budgetInfo: Store.categoryBudgetInfo(canon) });
+      return catsMap.get(canon);
+    };
     tasks.forEach((t) => {
-      const c = cats[t.category] = cats[t.category] || { n: 0, d: 0, est: 0, real: 0 };
-      c.n++; if (t.status === 'hecho') c.d++; c.est += +t.costEst || 0; c.real += +t.costReal || 0;
+      const c = getCatBucket(t.category);
+      c.n++;
+      if (t.status === 'hecho') c.d++;
+      if (!useExp) { c.paid += num(t.costReal, 0); c.committed += num(t.costReal, 0) || num(t.costEst, 0); }
     });
     if (useExp) {
       (s.expenses || []).forEach((e) => {
-        if (String(e.status || '').toLowerCase() === 'cancelado') return;
-        const cat = e.category || 'General';
-        const c = cats[cat] = cats[cat] || { n: 0, d: 0, est: 0, real: 0 };
-        c.real += num(e.amount, 0);
+        const m = Expenses.expenseMetrics(e);
+        if (m.cancelled) return;
+        const c = getCatBucket(e.category);
+        c.paid += m.paid;
+        c.pending += m.pending;
+        c.committed += m.total;
       });
     }
-    const catRows = Object.entries(cats).sort((a, b) => (b[1].real || b[1].n) - (a[1].real || a[1].n));
-    const comments = tasks.flatMap((t) => t.comments.map((c) => ({ t, c }))).sort((a, b) => b.c.date - a.c.date).slice(0, 5);
+    allCats.forEach((cat) => {
+      if (Store.getCategoryBudget(cat) > 0) getCatBucket(cat);
+    });
+    const catRows = [...catsMap.entries()].sort((a, b) => (b[1].committed || b[1].budget || b[1].n) - (a[1].committed || a[1].budget || a[1].n));
+
+    const comments = tasks.flatMap((t) => t.comments.map((c) => ({ t, c }))).sort((a, b) => b.c.date - a.c.date).slice(0, 4);
+    const recentDocs = (s.expenses || []).filter((e) => e.attachment).slice(0, 4);
+    const pendingMats = (s.materials || []).filter((m) => m.status === 'Elegido' || m.status === 'Pedido').slice(0, 5);
+    const recentPhotos = [...(s.diary || [])].filter((d) => d.photo).sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.created || 0) - (a.created || 0)).slice(0, 4);
+    const quickContacts = (s.contacts || []).filter((c) => String(c.phone || '').trim()).slice(0, 4);
+
     const pl = s.plans.find((p) => p.id === s.activePlan) || s.plans[0];
     const ps = Plan.stats(pl);
     const elec = Object.entries(ps.syms).filter(([k]) => (Plan.SYMBOLS[k] || {}).group === 'elec').reduce((a, [, n]) => a + n, 0);
     const water = Object.entries(ps.syms).filter(([k]) => (Plan.SYMBOLS[k] || {}).group === 'fonta').reduce((a, [, n]) => a + n, 0);
     const budgetBase = Math.max(budget, forecast, 1);
+    const cashShortfall = exp.dispensed > 0 && exp.netAfterPending < -0.01 ? Math.abs(exp.netAfterPending) : 0;
 
     root.innerHTML = `
       <header class="view-head">
@@ -77,11 +148,20 @@ const Dashboard = (() => {
           <p class="sub">${[P.address && `${icon('pin', 14)} ${esc(P.address)}`, P.start && `${icon('calendar', 14)} ${fmtDate(P.start, true)}${P.end ? ' → ' + fmtDate(P.end, true) : ''}`].filter(Boolean).join('<span class="sep">·</span>') || 'Configura los datos de tu obra en <a href="#ajustes">Ajustes</a>'}</p>
         </div>
         <div class="head-actions">
+          <button class="btn" data-qa="search" title="Buscar en toda la obra (Ctrl+K)">${icon('search', 16)}<span>Buscar</span></button>
           <button class="btn" data-go="#gastos">${icon('euro', 16)}<span>Gastos</span></button>
           <button class="btn" data-go="#plano">${icon('plan', 16)}<span>Planos</span></button>
           <button class="btn primary" data-go="#tareas">${icon('tasks', 16)}<span>Tareas</span></button>
         </div>
       </header>
+
+      <div class="quick-actions-bar">
+        <button type="button" class="qa-pill primary" data-qa="newExpense">${icon('receipt', 16)}<span>+ Gasto / Factura PDF</span></button>
+        <button type="button" class="qa-pill" data-qa="newPhoto">${icon('camera', 16)}<span>+ Foto de obra</span></button>
+        <button type="button" class="qa-pill" data-qa="newTask">${icon('plus', 16)}<span>+ Nueva tarea</span></button>
+        <button type="button" class="qa-pill" data-qa="walk3d">${icon('walk', 16)}<span>Pasear en 3D</span></button>
+        <button type="button" class="qa-pill" data-qa="partidas">${icon('tag', 16)}<span>Partidas y objetivos</span></button>
+      </div>
 
       <div class="kpis">
         <div class="card kpi hero">
@@ -101,28 +181,46 @@ const Dashboard = (() => {
 
       <div class="dash-grid">
         <section class="card dcard budget">
-          <header><h3>${icon('euro', 18)} Presupuesto y gastos</h3><a href="#gastos" class="muted small">Ver gastos →</a></header>
+          <header><h3>${icon('euro', 18)} Presupuesto y gastos</h3><a href="#gastos" class="muted small">Ir a Gastos →</a></header>
           <div class="money-row">
             <div><span>Presupuesto</span><b>${budget ? fmtMoney(budget) : '—'}</b></div>
-            <div><span>${useExp ? 'Comprometido' : 'Estimado'}</span><b>${fmtMoney(est)}</b></div>
+            <div><span>Comprometido</span><b>${fmtMoney(forecast)}</b></div>
             <div><span>Pagado</span><b class="accent-txt">${fmtMoney(real)}</b></div>
-            <div><span>${budget ? (budget - forecast >= 0 ? 'Restante' : 'Desvío') : 'Total'}</span><b class="${budget && budget - forecast < 0 ? 'danger-txt' : 'ok-txt'}">${budget ? fmtMoney(Math.abs(budget - forecast)) : fmtMoney(forecast)}</b></div>
+            <div><span>${budget ? (budget - forecast >= 0 ? 'Disponible' : 'Desvío') : 'Pendiente'}</span><b class="${budget ? (budget - forecast < 0 ? 'danger-txt' : 'ok-txt') : 'warn-txt'}">${budget ? fmtMoney(Math.abs(budget - forecast)) : fmtMoney(pendingPay)}</b></div>
           </div>
           <div class="stack-bar" title="Pagado / pendiente / presupuesto">
             <i class="sb-real" style="width:${(real / budgetBase) * 100}%"></i>
             <i class="sb-fore" style="width:${(Math.max(0, forecast - real) / budgetBase) * 100}%"></i>
-            ${budget ? `<em class="sb-mark" style="left:${(budget / budgetBase) * 100}%"></em>` : ''}
+            ${budget ? `<em class="sb-mark" style="left:${Math.min(100, (budget / budgetBase) * 100)}%"></em>` : ''}
           </div>
-          <div class="legend"><span><i class="lg-real"></i>Pagado</span><span><i class="lg-fore"></i>Pendiente</span>${budget ? '<span><i class="lg-mark"></i>Presupuesto</span>' : ''}</div>
+          <div class="legend">
+            <span><i class="lg-real"></i>Pagado (${fmtMoney(real)})</span>
+            <span><i class="lg-fore"></i>Pendiente (${fmtMoney(pendingPay)})</span>
+            ${exp.docsCount ? `<span>${icon('pdf', 13)} ${exp.docsCount} factura${exp.docsCount === 1 ? '' : 's'} adjunta${exp.docsCount === 1 ? '' : 's'}</span>` : ''}
+          </div>
+          ${recentDocs.length ? `<div class="dash-docs-strip">
+            ${recentDocs.map((e) => {
+              const isP = PhotoStore.isPdfRef(e.attachment, e.attachmentMime);
+              return `<button type="button" class="att-chip ${isP ? 'pdf' : 'img'}" data-view-exp-att="${esc(e.id)}" title="Ver factura de ${esc(e.concept || e.category)}">${icon(isP ? 'pdf' : 'image', 12)}<span>${esc((e.concept || e.invoice || 'Factura').slice(0, 18))}</span></button>`;
+            }).join('')}
+          </div>` : ''}
         </section>
 
         <section class="card dcard">
-          <header><h3>${icon('calendar', 18)} Próximas fechas</h3></header>
-          ${upcoming.length ? `<div class="up-list">${upcoming.map((t) => { const d = daysUntil(t.due); return `
-            <button class="up-item" data-open="${t.id}">
-              <span class="up-date ${d < 0 ? 'danger' : d <= 3 ? 'warn' : ''}"><b>${new Date(t.due + 'T00:00').getDate()}</b><small>${new Date(t.due + 'T00:00').toLocaleDateString('es-ES', { month: 'short' })}</small></span>
-              <span class="up-main"><span class="up-title">${esc(t.title)}</span><span class="up-meta"><i style="--c:${catColor(t.category)}"></i>${esc(t.category)} · ${relDue(t.due)}</span></span>
-            </button>`; }).join('')}</div>` : '<p class="muted empty-sm">No hay tareas con fecha límite pendientes.</p>'}
+          <header><h3>${icon('bank', 18)} Liquidez y pagos pendientes</h3><a href="#gastos" class="muted small">Hipoteca →</a></header>
+          <div class="money-row" style="margin-bottom:10px">
+            <div><span>Dispuesto banco</span><b>${fmtMoney(loanCalc.dispensed)}</b></div>
+            <div><span>Liquidez en cuenta</span><b class="${loanCalc.liquidity < 0 ? 'danger-txt' : 'ok-txt'}">${fmtMoney2(loanCalc.liquidity)}</b></div>
+            <div><span>Cuota carencia hoy</span><b class="accent-txt">${fmtMoney2(loanCalc.currentCarencia)}<small style="font-weight:500;font-size:11px">/mes</small></b></div>
+            <div><span>Pagos pendientes</span><b class="${exp.pending > 0 ? 'warn-txt' : 'ok-txt'}">${fmtMoney2(exp.pending)}</b></div>
+          </div>
+          ${cashShortfall > 0 ? `<div class="dash-alert warn">${icon('alert', 16)}<span>Los pagos pendientes superan tu liquidez dispuesta actual en <b>${fmtMoney2(cashShortfall)}</b>. Prevé nueva disposición o fondos propios.</span></div>` : ''}
+          ${exp.pendingItems.length ? `<div class="pend-mini-list">
+            ${exp.pendingItems.slice(0, 4).map(({ e, pending }) => `<div class="pend-mini-row">
+              <div class="pmr-info"><b>${esc(e.concept || e.category)}</b><small>${esc(e.category)} · Falta ${fmtMoney2(pending)}</small></div>
+              <button type="button" class="btn sm pay-btn" data-pay-exp="${esc(e.id)}">${icon('check', 13)} Liquidar</button>
+            </div>`).join('')}
+          </div>` : `<p class="muted small" style="margin:6px 0 0">Todos los gastos registrados están liquidados al día.</p>`}
         </section>
 
         <section class="card dcard plan-card" data-go="#plano">
@@ -130,7 +228,7 @@ const Dashboard = (() => {
             <h3>${icon('plan', 18)} ${esc(pl.name)}</h3>
             <span class="scope-badge ${pl.scope === 'exterior' ? 'ext' : ''}">${pl.scope === 'exterior' ? 'Exterior' : 'Interior'}</span>
           </header>
-          ${s.plans.length > 1 ? `<div class="plan-pills">${s.plans.map((p) => `<button class="plan-pill ${p.id === pl.id ? 'on' : ''}" data-plan-id="${p.id}">${esc(p.level || p.name)}</button>`).join('')}</div>` : ''}
+          ${s.plans.length > 1 ? `<div class="plan-pills">${s.plans.map((p) => `<button class="plan-pill ${p.id === pl.id ? 'on' : ''}" data-plan-id="${p.id}">${esc(p.name)}</button>`).join('')}</div>` : ''}
           <div class="thumb">${Plan.thumb(pl, 520, 300)}</div>
           <div class="mini-stats">
             <div><b>${fmtNum(ps.area)} m²</b><span>Superficie</span></div>
@@ -141,27 +239,89 @@ const Dashboard = (() => {
         </section>
 
         <section class="card dcard span2">
-          <header><h3>${icon('layers', 18)} Avance y gasto por categoría</h3></header>
+          <header>
+            <h3>${icon('layers', 18)} Avance y desviación por partida</h3>
+            <button type="button" class="btn sm ghost" data-qa="partidas">${icon('tag', 14)} Fijar objetivos</button>
+          </header>
           ${catRows.length ? `<div class="cat-table">
-            <div class="ct-head"><span>Categoría</span><span>Avance tareas</span><span>Estimado</span><span>Gastado</span></div>
-            ${catRows.map(([k, c]) => `<div class="ct-row">
-              <span class="ct-name"><i style="--c:${catColor(k)}"></i>${esc(k)}</span>
-              <span class="ct-prog"><span class="progress sm"><i style="width:${c.n ? (c.d / c.n) * 100 : 0}%;background:${catColor(k)}"></i></span><small>${c.d}/${c.n}</small></span>
-              <span>${c.est ? fmtMoney(c.est) : '—'}</span><span>${c.real ? fmtMoney(c.real) : '—'}</span>
-            </div>`).join('')}
+            <div class="ct-head"><span>Partida</span><span>Tareas / Ejecución</span><span>Objetivo</span><span>Comprometido</span></div>
+            ${catRows.map(([k, c]) => {
+              const pctB = c.budget > 0 ? (c.committed / c.budget) * 100 : (c.n ? (c.d / c.n) * 100 : 0);
+              const semCol = c.budget > 0 ? (pctB > 100 ? '#ef4444' : pctB > 85 ? '#f59e0b' : '#10b981') : catColor(k);
+              const overAmt = c.budget > 0 && c.committed > c.budget ? c.committed - c.budget : 0;
+              return `<div class="ct-row clickable-row" data-cat-filter="${esc(k)}" title="Ver gastos de ${esc(k)}">
+                <span class="ct-name"><i style="--c:${catColor(k)}"></i><span>${esc(k)}</span></span>
+                <span class="ct-prog">
+                  <span class="progress sm"><i style="width:${Math.min(100, pctB)}%;background:${semCol}"></i></span>
+                  <small>${c.budget > 0 ? Math.round(pctB) + '%' : `${c.d}/${c.n}`}</small>
+                </span>
+                <span>${c.budget > 0 ? fmtMoney(c.budget) : '<span class="muted">—</span>'}</span>
+                <span>
+                  <b class="${overAmt > 0 ? 'danger-txt' : ''}">${c.committed ? fmtMoney(c.committed) : '0 €'}</b>
+                  ${c.pending > 0 ? `<small class="warn-txt" style="display:block;font-size:10.5px">${fmtMoney(c.pending)} pend.</small>` : (overAmt > 0 ? `<small class="danger-txt" style="display:block;font-size:10.5px">+${fmtMoney(overAmt)} desvío</small>` : '')}
+                </span>
+              </div>`;
+            }).join('')}
           </div>` : '<p class="muted empty-sm">Sin tareas ni gastos todavía.</p>'}
         </section>
 
         <section class="card dcard">
-          <header><h3>${icon('message', 18)} Últimos comentarios</h3></header>
-          ${comments.length ? `<div class="act-list">${comments.map(({ t, c }) => `
-            <button class="act-item" data-open="${t.id}">
-              <span class="act-title">${esc(t.title)}</span>
-              <span class="act-text">${esc(c.text)}</span>
-              <span class="act-date">${fmtDateTime(c.date)}</span>
-            </button>`).join('')}</div>` : '<p class="muted empty-sm">Los comentarios de las tareas aparecerán aquí.</p>'}
+          <header><h3>${icon('calendar', 18)} Próximas fechas</h3><a href="#tareas" class="muted small">Tareas →</a></header>
+          ${upcoming.length ? `<div class="up-list">${upcoming.map((t) => { const d = daysUntil(t.due); return `
+            <button class="up-item" data-open="${t.id}">
+              <span class="up-date ${d < 0 ? 'danger' : d <= 3 ? 'warn' : ''}"><b>${new Date(t.due + 'T00:00').getDate()}</b><small>${new Date(t.due + 'T00:00').toLocaleDateString('es-ES', { month: 'short' })}</small></span>
+              <span class="up-main"><span class="up-title">${esc(t.title)}</span><span class="up-meta"><i style="--c:${catColor(t.category)}"></i>${esc(t.category)} · ${relDue(t.due)}</span></span>
+            </button>`; }).join('')}</div>` : '<p class="muted empty-sm">No hay tareas con fecha límite pendientes.</p>'}
+          ${comments.length ? `<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border)">
+            <div class="muted small" style="font-weight:700;margin-bottom:6px">Últimas notas en tareas</div>
+            <div class="act-list">${comments.slice(0, 2).map(({ t, c }) => `
+              <button class="act-item" data-open="${t.id}">
+                <span class="act-title">${esc(t.title)}</span>
+                <span class="act-text">${esc(c.text)}</span>
+              </button>`).join('')}</div>
+          </div>` : ''}
+        </section>
+
+        <section class="card dcard">
+          <header><h3>${icon('box', 18)} Pedidos de material</h3><button type="button" class="link-btn small" data-qa="materials">Ver todos →</button></header>
+          ${pendingMats.length ? `<div class="up-list">${pendingMats.map((m) => `
+            <button type="button" class="up-item" data-qa="materials">
+              <span class="up-main">
+                <span class="up-title">${esc(m.name)}</span>
+                <span class="up-meta">${esc(m.zone || 'General')}${m.store ? ' · ' + esc(m.store) : ''} · ${fmtNum(m.qty, 1)} ${esc(m.unit || 'uds')}</span>
+              </span>
+              <span class="pill" style="--c:${m.status === 'Pedido' ? '#f59e0b' : '#3b82f6'}">${esc(m.status)}</span>
+            </button>`).join('')}</div>` : '<p class="muted empty-sm">No hay materiales pendientes de pedir o recibir.</p>'}
+        </section>
+
+        <section class="card dcard">
+          <header><h3>${icon('camera', 18)} Últimas fotos de obra</h3><button type="button" class="link-btn small" data-qa="diary">Diario →</button></header>
+          ${recentPhotos.length ? `<div class="dash-photo-grid">${recentPhotos.map((d) => `
+            <button type="button" class="dash-photo-thumb" data-diary-id="${esc(d.id)}" title="${esc(d.title || d.zone || 'Foto de obra')}">
+              <img data-photo-ref="${esc(d.photo)}" src="${d.photo.startsWith('data:') ? d.photo : ''}" alt="" loading="lazy">
+              <span>${esc(d.title || d.zone || fmtDate(d.date))}</span>
+            </button>`).join('')}</div>`
+            : `<div class="empty-sm muted"><p style="margin:0 0 8px">Guarda fotos de rozas y tubos antes de tapar paredes.</p><button type="button" class="btn sm" data-qa="newPhoto">${icon('camera', 14)} Subir primera foto</button></div>`}
+        </section>
+
+        <section class="card dcard">
+          <header><h3>${icon('phone', 18)} Gremios a un toque</h3><button type="button" class="link-btn small" data-qa="contacts">Contactos →</button></header>
+          ${quickContacts.length ? `<div class="dash-contacts">${quickContacts.map((c) => {
+            const cleanPhone = String(c.phone || '').replace(/[^\d+]/g, '');
+            const waPhone = cleanPhone.replace(/^\+/, '');
+            return `<div class="dash-contact-row">
+              <div class="dcr-info"><b>${esc(c.name)}</b><small>${esc(c.role || 'Gremio')}</small></div>
+              <div class="dcr-btns">
+                <a class="icon-btn sm" href="tel:${esc(cleanPhone)}" title="Llamar a ${esc(c.name)}">${icon('phone', 15)}</a>
+                <a class="icon-btn sm" href="https://wa.me/${esc(waPhone)}" target="_blank" rel="noopener" title="WhatsApp a ${esc(c.name)}">${icon('message', 15)}</a>
+              </div>
+            </div>`;
+          }).join('')}</div>`
+            : `<div class="empty-sm muted"><p style="margin:0 0 8px">Añade teléfonos de tu albañil, electricista o fontanero.</p><button type="button" class="btn sm" data-qa="contacts">${icon('plus', 14)} Añadir gremio</button></div>`}
         </section>
       </div>`;
+
+    PhotoStore.hydrate(root);
   }
   return { init, show: render, render };
 })();

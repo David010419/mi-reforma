@@ -68,24 +68,7 @@ const Obra = (() => {
       const act = b.dataset.oa;
       const id = b.closest('[data-id]')?.dataset.id;
       if (act === 'viewPhoto') {
-        const it = S().diary.find((x) => x.id === id);
-        if (it && it.photo) {
-          Modal.open({
-            title: esc(it.title || it.zone || 'Foto de obra'),
-            wide: true,
-            body: `<img data-photo-ref="${esc(it.photo)}" src="${it.photo.startsWith('data:') ? it.photo : ''}" alt="" style="width:100%;max-height:70vh;object-fit:contain;border-radius:10px;display:block">
-              <p class="muted" style="margin:12px 0 0">${fmtDate(it.date, true)} · ${esc(it.phase || '')}${it.zone ? ' · ' + esc(it.zone) : ''}</p>
-              ${it.notes ? `<p style="margin:8px 0 0">${esc(it.notes).replace(/\n/g, '<br>')}</p>` : ''}`,
-            foot: `<button class="btn" id="vPinToPlan">${icon('pin', 15)} Anclar chincheta en el plano</button><button class="btn primary" data-modal-close>Cerrar</button>`,
-            onOpen(card) {
-              PhotoStore.hydrate(card);
-              $('#vPinToPlan', card)?.addEventListener('click', () => {
-                Modal.close();
-                if (Plan.startPinForDiary) Plan.startPinForDiary(it.id);
-              });
-            },
-          });
-        }
+        viewDiaryItem(id);
       } else if (act === 'pinDiary') {
         if (Plan.startPinForDiary) Plan.startPinForDiary(id);
       } else if (act === 'editDiary') { openDiaryModal(S().diary.find((x) => x.id === id)); }
@@ -718,7 +701,40 @@ const Obra = (() => {
     return true;
   }
 
-  function openTab(tab) { ui.tab = tab; location.hash = '#obra'; setTimeout(() => render(), 30); }
+  function viewDiaryItem(id) {
+    const it = (S().diary || []).find((x) => x.id === id);
+    if (!it) return;
+    Modal.open({
+      title: esc(it.title || it.zone || 'Entrada de obra'),
+      wide: true,
+      body: `${it.photo ? `<img data-photo-ref="${esc(it.photo)}" src="${it.photo.startsWith('data:') ? it.photo : ''}" alt="" style="width:100%;max-height:70vh;object-fit:contain;border-radius:10px;display:block">` : ''}
+        <p class="muted" style="margin:12px 0 0">${fmtDate(it.date, true)} · ${esc(it.phase || '')}${it.zone ? ' · ' + esc(it.zone) : ''}</p>
+        ${it.notes ? `<p style="margin:8px 0 0">${esc(it.notes).replace(/\n/g, '<br>')}</p>` : ''}`,
+      foot: `<button class="btn" id="vPinToPlan">${icon('pin', 15)} Anclar chincheta en el plano</button><button class="btn" id="vEditDiary">${icon('edit', 15)} Editar</button><button class="btn primary" data-modal-close>Cerrar</button>`,
+      onOpen(card) {
+        PhotoStore.hydrate(card);
+        $('#vPinToPlan', card)?.addEventListener('click', () => {
+          Modal.close();
+          if (Plan.startPinForDiary) Plan.startPinForDiary(it.id);
+        });
+        $('#vEditDiary', card)?.addEventListener('click', () => {
+          Modal.close();
+          openDiaryModal(it);
+        });
+      },
+    });
+  }
 
-  return { init, show: render, render, openTab, isCircuitLive, isElementLive, inferCircuitId, DEFAULT_WATTS, compressImage };
+  function openTab(tab, query = '') {
+    ui.tab = tab;
+    ui.q = query || '';
+    if (location.hash !== '#obra') location.hash = '#obra';
+    setTimeout(() => render(), 30);
+  }
+
+  return {
+    init, show: render, render, openTab,
+    openDiaryModal, openContactModal, openMaterialModal, openQuoteModal, viewDiaryItem,
+    isCircuitLive, isElementLive, inferCircuitId, DEFAULT_WATTS, compressImage,
+  };
 })();

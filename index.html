@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=14">
+  <link rel="stylesheet" href="css/styles.css?v=15">
 </head>
 <body>
   <div class="app">
@@ -27,6 +27,11 @@
           <div class="brand-sub">Gestor de obra</div>
         </div>
       </div>
+      <button class="sidebar-search-btn" id="sidebarSearchBtn" type="button" title="Buscar en toda la obra (Ctrl+K)">
+        <span data-ic="search"></span>
+        <span>Buscar en la obra…</span>
+        <kbd>Ctrl K</kbd>
+      </button>
       <nav class="nav" id="mainNav">
         <a href="#resumen" data-view="resumen"><span data-ic="dashboard"></span><b>Resumen</b></a>
         <a href="#tareas" data-view="tareas"><span data-ic="tasks"></span><b>Tareas</b><em class="nav-badge" id="navBadge"></em></a>
@@ -49,6 +54,7 @@
       </div>
       <div class="mb-actions">
         <button class="mb-sync" id="mbSync" title="Estado de sincronización"></button>
+        <button class="icon-btn sm" id="mbSearch" type="button" title="Buscar en toda la obra"></button>
         <a class="icon-btn sm" href="#ajustes" id="mbSettings" title="Ajustes"></a>
       </div>
     </div>
@@ -69,14 +75,14 @@
   <div id="toasts"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
-  <script src="js/vendor/three.min.js?v=14" defer></script>
-  <script src="js/core.js?v=14" defer></script>
-  <script src="js/tasks.js?v=14" defer></script>
-  <script src="js/expenses.js?v=14" defer></script>
-  <script src="js/plan3d.js?v=14" defer></script>
-  <script src="js/plan.js?v=14" defer></script>
-  <script src="js/obra.js?v=14" defer></script>
-  <script src="js/dashboard.js?v=14" defer></script>
-  <script src="js/app.js?v=14" defer></script>
+  <script src="js/vendor/three.min.js?v=15" defer></script>
+  <script src="js/core.js?v=15" defer></script>
+  <script src="js/tasks.js?v=15" defer></script>
+  <script src="js/expenses.js?v=15" defer></script>
+  <script src="js/plan3d.js?v=15" defer></script>
+  <script src="js/plan.js?v=15" defer></script>
+  <script src="js/obra.js?v=15" defer></script>
+  <script src="js/dashboard.js?v=15" defer></script>
+  <script src="js/app.js?v=15" defer></script>
 </body>
 </html>

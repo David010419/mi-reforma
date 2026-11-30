@@ -47,21 +47,135 @@ const Expenses = (() => {
     return m ? 'disp:' + m[1] : k;
   }
 
+  function expenseMetrics(e) {
+    const st = String(e?.status || '').trim().toLowerCase();
+    if (st === 'cancelado' || st === 'anulado') return { paid: 0, pending: 0, total: 0, cancelled: true };
+    const amt = Math.max(0, num(e?.amount, 0));
+    const hasRem = e?.remaining !== null && e?.remaining !== undefined && e?.remaining !== '';
+    const remVal = hasRem ? Math.max(0, num(e.remaining, 0)) : null;
+    const hasAgreed = e?.totalAgreed !== null && e?.totalAgreed !== undefined && e?.totalAgreed !== '';
+    const agreed = hasAgreed ? Math.max(0, num(e.totalAgreed, 0)) : null;
+    let paid = 0, pending = 0;
+    if (st === 'pendiente' || st === 'previsto') {
+      paid = 0;
+      pending = remVal !== null && remVal > 0 ? remVal : (amt > 0 ? amt : (agreed || 0));
+    } else {
+      paid = amt;
+      if (remVal !== null) pending = remVal;
+      else if (agreed !== null && agreed > paid) pending = Math.round((agreed - paid) * 100) / 100;
+      else pending = 0;
+    }
+    return { paid, pending, total: Math.round((paid + pending) * 100) / 100, cancelled: false };
+  }
+
   function totals() {
     const list = S().expenses || [];
-    let paid = 0, pending = 0, total = 0;
+    let paid = 0, pending = 0, total = 0, docsCount = 0;
+    const pendingItems = [];
     list.forEach((e) => {
-      const a = num(e.amount, 0);
-      const st = String(e.status || '').toLowerCase();
-      if (st === 'cancelado' || st === 'anulado') return;
-      total += a;
-      if (st === 'pagado' || st === 'abonado' || st === 'liquidado') paid += a;
-      else pending += a;
+      if (e.attachment) docsCount++;
+      const m = expenseMetrics(e);
+      if (m.cancelled) return;
+      paid += m.paid;
+      pending += m.pending;
+      total += m.total;
+      if (m.pending > 0.004) pendingItems.push({ e, paid: m.paid, pending: m.pending, total: m.total });
     });
+    pendingItems.sort((a, b) => b.pending - a.pending || (a.e.date || '').localeCompare(b.e.date || ''));
     const loan = L();
     const dispensed = (loan?.dispositions || []).reduce((a, d) => a + num(d.amount, 0), 0);
     const budget = num(S().project.budget, 0) || num(loan?.capital, 0);
-    return { paid, pending, total, budget, dispensed, remaining: budget - paid, remainingAll: budget - total, liquidity: dispensed - paid, count: list.length };
+    const liquidity = dispensed - paid;
+    return {
+      paid, pending, total, budget, dispensed,
+      remaining: budget - paid,
+      remainingAll: budget - total,
+      liquidity,
+      netAfterPending: liquidity - pending,
+      count: list.length,
+      docsCount,
+      pendingItems,
+    };
+  }
+
+  async function processInvoiceFile(file) {
+    if (!file) return null;
+    const name = String(file.name || 'factura');
+    const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(name);
+    if (isPdf) {
+      const dataUrl = await new Promise((resolve, reject) => {
+        const fr = new FileReader();
+        fr.onload = () => resolve(String(fr.result || ''));
+        fr.onerror = () => reject(new Error('No se pudo leer el archivo PDF'));
+        fr.readAsDataURL(file);
+      });
+      return { dataUrl, ext: 'pdf', mime: 'application/pdf', name };
+    }
+    if (/^image\//i.test(file.type) || /\.(jpe?g|png|webp|gif|bmp|heic)$/i.test(name)) {
+      try {
+        const compressed = await Obra.compressImage(file, 1600, 0.80);
+        return { dataUrl: compressed, ext: 'jpg', mime: 'image/jpeg', name };
+      } catch (_) {
+        const dataUrl = await new Promise((resolve, reject) => {
+          const fr = new FileReader();
+          fr.onload = () => resolve(String(fr.result || ''));
+          fr.onerror = () => reject(new Error('No se pudo leer la imagen'));
+          fr.readAsDataURL(file);
+        });
+        const ext = (name.split('.').pop() || 'jpg').toLowerCase();
+        return { dataUrl, ext, mime: file.type || 'image/jpeg', name };
+      }
+    }
+    throw new Error('Formato no soportado. Sube un PDF (.pdf) o una imagen (.jpg, .png…).');
+  }
+
+  function openExpenseAttachment(item) {
+    if (!item || !item.attachment) return;
+    const sub = [
+      item.concept,
+      item.category,
+      item.invoice ? `Nº ${item.invoice}` : '',
+      fmtMoney2(expenseMetrics(item).total || item.amount),
+      fmtDate(item.date, true),
+    ].filter(Boolean).join(' · ');
+    PhotoStore.openAttachmentModal(item.attachment, {
+      title: item.concept ? `Factura · ${item.concept}` : 'Factura / Justificante',
+      fileName: item.attachmentName || (item.invoice ? `${item.invoice}` : `factura-${item.id}`),
+      mime: item.attachmentMime || '',
+      subtitle: sub,
+    });
+  }
+
+  function quickAttachToExpense(item) {
+    if (!item) return;
+    const inp = document.createElement('input');
+    inp.type = 'file';
+    inp.accept = '.pdf,application/pdf,image/*';
+    inp.style.display = 'none';
+    document.body.appendChild(inp);
+    inp.addEventListener('change', async () => {
+      const f = inp.files && inp.files[0];
+      inp.remove();
+      if (!f) return;
+      try {
+        toast('Guardando documento adjunto…', 'info');
+        const proc = await processInvoiceFile(f);
+        const ref = await PhotoStore.saveAttachment(proc.dataUrl, {
+          customId: 'fac_' + item.id,
+          folder: 'data/facturas',
+          ext: proc.ext,
+        });
+        item.attachment = ref;
+        item.attachmentName = proc.name;
+        item.attachmentMime = proc.mime;
+        Store.save();
+        render();
+        toast(`${proc.ext === 'pdf' ? 'Factura PDF' : 'Foto de factura'} adjuntada en «<b>${esc(item.concept || item.category)}</b>»`, 'success');
+      } catch (err) {
+        toast(esc(err.message || 'No se pudo adjuntar el archivo'), 'error');
+      }
+    });
+    inp.click();
   }
 
   function withComputedRemaining(list) {
@@ -154,8 +268,23 @@ const Expenses = (() => {
         S().expenses = S().expenses.filter((x) => x.id !== id);
         Store.save(); render(); toast('Gasto eliminado');
       } else if (act === 'toggleStatus' && item) {
-        item.status = String(item.status).toLowerCase() === 'pagado' ? 'Pendiente' : 'Pagado';
+        const m = expenseMetrics(item);
+        if (String(item.status).toLowerCase() === 'pagado') {
+          item.status = 'Pendiente';
+        } else {
+          if (num(item.amount, 0) <= 0 && m.pending > 0) {
+            item.amount = m.pending;
+            item.remaining = null;
+          }
+          item.status = 'Pagado';
+        }
         Store.save(); render();
+      } else if (act === 'viewAtt' && item) {
+        openExpenseAttachment(item);
+      } else if (act === 'quickAttach' && item) {
+        quickAttachToExpense(item);
+      } else if (act === 'payPending' && item) {
+        openPayPendingModal(item);
       } else if (act === 'import') openImportModal();
       else if (act === 'new') openForm(null);
       else if (act === 'addDisp') {
@@ -185,7 +314,7 @@ const Expenses = (() => {
     if (!root) return;
     $$('#eTabSeg button').forEach((b) => b.classList.toggle('active', b.dataset.tab === ui.tab));
     const t = totals();
-    $('#eSub').innerHTML = `${t.count} gastos · Pagado <b>${fmtMoney2(t.paid)}</b>${t.dispensed ? ` · Dispuesto <b>${fmtMoney2(t.dispensed)}</b>` : ''}`;
+    $('#eSub').innerHTML = `${t.count} gastos · Pagado <b>${fmtMoney2(t.paid)}</b>${t.pending > 0 ? ` · Pendiente <b class="warn-txt">${fmtMoney2(t.pending)}</b>` : ''}${t.dispensed ? ` · Dispuesto <b>${fmtMoney2(t.dispensed)}</b>` : ''}${t.docsCount ? ` · <b>${t.docsCount}</b> factura${t.docsCount === 1 ? '' : 's'} PDF/foto` : ''}`;
     if (ui.tab === 'control') renderControl();
     else renderRegistry();
   }
@@ -194,14 +323,21 @@ const Expenses = (() => {
   function computeLoan() {
     const loan = L();
     const list = (S().expenses || []).filter((e) => !/^(cancelado|anulado)$/i.test(String(e.status || '')));
-    const paidTotal = list.filter((e) => /^(pagado|abonado|liquidado)$/i.test(String(e.status || ''))).reduce((a, e) => a + num(e.amount), 0);
-    const totalSpent = list.reduce((a, e) => a + num(e.amount), 0);
+    let paidTotal = 0, pendingTotal = 0, totalCommitted = 0;
+    list.forEach((e) => {
+      const m = expenseMetrics(e);
+      paidTotal += m.paid;
+      pendingTotal += m.pending;
+      totalCommitted += m.total;
+    });
+    const totalSpent = paidTotal;
 
-    // Gastos agrupados por disposición normalizada
+    // Gastos pagados agrupados por disposición normalizada
     const spentByDisp = new Map();
     list.forEach((e) => {
+      const m = expenseMetrics(e);
       const k = normDisp(e.origin);
-      spentByDisp.set(k, (spentByDisp.get(k) || 0) + num(e.amount));
+      spentByDisp.set(k, (spentByDisp.get(k) || 0) + m.paid);
     });
 
     const totalMonths = Math.max(1, Math.round(num(loan.totalYears, 30) * 12));
@@ -242,26 +378,44 @@ const Expenses = (() => {
     const pendingBank = Math.max(0, capital - dispensed);
     const liquidity = dispensed - paidTotal;
 
-    // Distribución por partida (incluye partidas importadas, partidas con gasto y partidas personalizadas recién creadas)
+    // Distribución por partida (incluye partidas importadas, partidas con gasto/presupuesto y partidas personalizadas recién creadas)
     const allCats = Store.allCategories();
     const baseSet = new Set(DEFAULT_CATS.map((x) => x.toLowerCase()));
     const byCat = new Map();
     allCats.forEach((c) => {
-      if (ui.showAllCats || !baseSet.has(c.toLowerCase())) byCat.set(c, 0);
+      const bAmt = Store.getCategoryBudget(c);
+      if (ui.showAllCats || !baseSet.has(c.toLowerCase()) || bAmt > 0) byCat.set(c, { paid: 0, pending: 0 });
     });
     list.forEach((e) => {
+      const m = expenseMetrics(e);
       const rawC = String(e.category || '').trim() || 'General';
       const match = allCats.find((c) => c.toLowerCase() === rawC.toLowerCase()) || rawC;
-      byCat.set(match, (byCat.get(match) || 0) + num(e.amount));
+      const cur = byCat.get(match) || { paid: 0, pending: 0 };
+      cur.paid += m.paid;
+      cur.pending += m.pending;
+      byCat.set(match, cur);
     });
-    const parts = [...byCat.entries()].map(([name, amount]) => ({
-      name, amount,
-      pctSpent: totalSpent > 0 ? (amount / totalSpent) * 100 : 0,
-      pctDisp: dispensed > 0 ? (amount / dispensed) * 100 : 0,
-    })).sort((a, b) => (b.amount - a.amount) || a.name.localeCompare(b.name));
+    const parts = [...byCat.entries()].map(([name, v]) => {
+      const committed = v.paid + v.pending;
+      const bInfo = Store.categoryBudgetInfo(name);
+      const budget = bInfo.amount;
+      const pctBudget = budget > 0 ? (committed / budget) * 100 : 0;
+      return {
+        name,
+        amount: v.paid,
+        paid: v.paid,
+        pending: v.pending,
+        committed,
+        budget,
+        budgetSource: bInfo.source,
+        pctBudget,
+        pctSpent: totalCommitted > 0 ? (committed / totalCommitted) * 100 : 0,
+        pctDisp: dispensed > 0 ? (v.paid / dispensed) * 100 : 0,
+      };
+    }).sort((a, b) => (b.committed - a.committed) || (b.budget - a.budget) || a.name.localeCompare(b.name));
 
     return {
-      loan, capital, dispensed, pendingBank, liquidity, paidTotal, totalSpent, totalDispSpent,
+      loan, capital, dispensed, pendingBank, liquidity, paidTotal, pendingTotal, totalCommitted, totalSpent, totalDispSpent,
       rateCar, rateFix, euribor, diff, rateVar,
       totalMonths, carenciaM, amortM, fixedM, varM,
       currentCarencia, currentFixed, currentCapVivo, currentVar,
@@ -320,35 +474,43 @@ const Expenses = (() => {
 
         <section class="card lcard">
           <header class="lcard-head">
-            <h3>${icon('layers', 18)} 2. Distribución de gastos por partida</h3>
+            <h3>${icon('layers', 18)} 2. Distribución y presupuesto por partida</h3>
             <div style="display:flex;gap:6px;flex-wrap:wrap">
               <button class="btn sm ghost" data-ea="toggleAllCats">${ui.showAllCats ? 'Ocultar base a 0 €' : `Ver todas (${Store.allCategories().length})`}</button>
-              <button class="btn sm" data-ea="manageCats">${icon('plus', 14)} Nueva partida</button>
+              <button class="btn sm" data-ea="manageCats">${icon('tag', 14)} Partidas y objetivos</button>
             </div>
           </header>
           ${c.parts.length ? `<div class="exp-table-wrap">
             <table class="exp-table mini-part">
-              <thead><tr><th>Categoría / Partida</th><th class="num">Total Gastado</th><th class="num">% s/ Gastos</th><th class="num">% s/ Dispuesto</th></tr></thead>
+              <thead><tr><th>Categoría / Partida</th><th class="num">Pagado / Pend.</th><th class="num">Objetivo</th><th class="num">% Ejec.</th></tr></thead>
               <tbody>
-                ${c.parts.map((p) => `<tr class="clickable-row" data-ea="filterCat" data-val="${esc(p.name)}">
-                  <td><div class="part-name"><i style="--c:${catColor(p.name)}"></i><span>${esc(p.name)}</span></div><div class="part-bar"><i style="width:${Math.min(100, p.pctSpent)}%;background:${catColor(p.name)}"></i></div></td>
-                  <td class="num nowrap"><b>${fmtMoney2(p.amount)}</b></td>
-                  <td class="num nowrap">${fmtPct(p.pctSpent, 1)}</td>
-                  <td class="num nowrap">${fmtPct(p.pctDisp, 1)}</td>
-                </tr>`).join('')}
+                ${c.parts.map((p) => {
+                  const barPct = p.budget > 0 ? Math.min(100, p.pctBudget) : Math.min(100, p.pctSpent);
+                  const barCol = p.budget > 0 ? (p.pctBudget > 100 ? '#ef4444' : p.pctBudget > 85 ? '#f59e0b' : '#10b981') : catColor(p.name);
+                  return `<tr class="clickable-row" data-ea="filterCat" data-val="${esc(p.name)}">
+                    <td><div class="part-name"><i style="--c:${catColor(p.name)}"></i><span>${esc(p.name)}</span></div><div class="part-bar"><i style="width:${barPct}%;background:${barCol}"></i></div></td>
+                    <td class="num nowrap"><b>${fmtMoney2(p.paid)}</b>${p.pending > 0 ? `<br><small class="warn-txt">+${fmtMoney2(p.pending)} pend.</small>` : ''}</td>
+                    <td class="num nowrap">${p.budget > 0 ? fmtMoney(p.budget) : '<span class="muted">—</span>'}</td>
+                    <td class="num nowrap ${p.budget > 0 && p.pctBudget > 100 ? 'danger-txt' : ''}">${p.budget > 0 ? fmtPct(p.pctBudget, 0) : fmtPct(p.pctSpent, 1)}</td>
+                  </tr>`;
+                }).join('')}
               </tbody>
               <tfoot>
-                <tr><td><b>TOTAL EJECUTADO</b></td><td class="num nowrap"><b>${fmtMoney2(c.totalSpent)}</b></td><td class="num"><b>100,0%</b></td><td class="num"><b>${fmtPct(c.dispensed > 0 ? (c.totalSpent / c.dispensed) * 100 : 0, 1)}</b></td></tr>
+                <tr><td><b>TOTAL COMPROMETIDO</b></td><td class="num nowrap"><b>${fmtMoney2(c.paidTotal)}</b>${c.pendingTotal > 0 ? `<br><small class="warn-txt">+${fmtMoney2(c.pendingTotal)}</small>` : ''}</td><td class="num nowrap"><b>${fmtMoney2(c.totalCommitted)}</b></td><td class="num"><b>${fmtPct(c.dispensed > 0 ? (c.paidTotal / c.dispensed) * 100 : 0, 1)}</b></td></tr>
               </tfoot>
             </table>
           </div>
           <div class="mob-cards part-cards">
-            ${c.parts.map((p) => `<button class="part-mob-row" data-ea="filterCat" data-val="${esc(p.name)}">
-              <div class="pm-top"><div class="part-name"><i style="--c:${catColor(p.name)}"></i><span>${esc(p.name)}</span></div><b>${fmtMoney2(p.amount)}</b></div>
-              <div class="part-bar"><i style="width:${Math.min(100, p.pctSpent)}%;background:${catColor(p.name)}"></i></div>
-              <div class="pm-sub"><span>${fmtPct(p.pctSpent, 1)} s/ gastos</span><span>${fmtPct(p.pctDisp, 1)} s/ dispuesto</span></div>
-            </button>`).join('')}
-            <div class="part-mob-tot"><span>TOTAL EJECUTADO</span><b>${fmtMoney2(c.totalSpent)}</b></div>
+            ${c.parts.map((p) => {
+              const barPct = p.budget > 0 ? Math.min(100, p.pctBudget) : Math.min(100, p.pctSpent);
+              const barCol = p.budget > 0 ? (p.pctBudget > 100 ? '#ef4444' : p.pctBudget > 85 ? '#f59e0b' : '#10b981') : catColor(p.name);
+              return `<button class="part-mob-row" data-ea="filterCat" data-val="${esc(p.name)}">
+                <div class="pm-top"><div class="part-name"><i style="--c:${catColor(p.name)}"></i><span>${esc(p.name)}</span></div><b>${fmtMoney2(p.paid)}${p.pending > 0 ? ` <small class="warn-txt">(+${fmtMoney(p.pending)})</small>` : ''}</b></div>
+                <div class="part-bar"><i style="width:${barPct}%;background:${barCol}"></i></div>
+                <div class="pm-sub"><span>${p.budget > 0 ? `Objetivo: ${fmtMoney(p.budget)} (${fmtPct(p.pctBudget, 0)})` : `${fmtPct(p.pctSpent, 1)} s/ total`}</span><span>${fmtPct(p.pctDisp, 1)} s/ disp.</span></div>
+              </button>`;
+            }).join('')}
+            <div class="part-mob-tot"><span>TOTAL PAGADO / COMPROMETIDO</span><b>${fmtMoney2(c.paidTotal)} / ${fmtMoney2(c.totalCommitted)}</b></div>
           </div>` : '<p class="muted empty-sm">Aún no hay gastos registrados.</p>'}
         </section>
       </div>
@@ -401,11 +563,12 @@ const Expenses = (() => {
   }
 
   function controlKpisHTML(c, pctDisp, pctPend) {
+    const netAfter = c.liquidity - c.pendingTotal;
     return `
       <div class="card ekpi"><span>TOTAL DISPUESTO</span><b>${fmtMoney2(c.dispensed)}</b><small>Dispuesto: ${fmtPct(pctDisp, 1)} del total</small></div>
       <div class="card ekpi"><span>CUOTA MENSUAL (CARENCIA)</span><b class="accent-txt">${fmtMoney2(c.currentCarencia)}</b><small>Intereses s/ dispuesto (${fmtPct(c.rateCar, 2)})</small></div>
-      <div class="card ekpi"><span>CAPITAL PENDIENTE</span><b>${fmtMoney2(c.pendingBank)}</b><small>Disponible banco: ${fmtPct(pctPend, 1)}</small></div>
-      <div class="card ekpi"><span>LIQUIDEZ DISPONIBLE</span><b class="${c.liquidity < 0 ? 'danger-txt' : 'ok-txt'}">${fmtMoney2(c.liquidity)}</b><small>Dispuesto − Gastos pagados (${fmtMoney2(c.paidTotal)})</small></div>`;
+      <div class="card ekpi"><span>PAGOS COMPROMETIDOS PEND.</span><b class="${c.pendingTotal > 0 ? 'warn-txt' : 'ok-txt'}">${fmtMoney2(c.pendingTotal)}</b><small>${netAfter < 0 ? `Faltan ${fmtMoney2(Math.abs(netAfter))} de liquidez` : `Disponible banco: ${fmtPct(pctPend, 1)}`}</small></div>
+      <div class="card ekpi"><span>LIQUIDEZ EN CUENTA</span><b class="${c.liquidity < 0 ? 'danger-txt' : 'ok-txt'}">${fmtMoney2(c.liquidity)}</b><small>Tras pendientes: <b class="${netAfter < 0 ? 'danger-txt' : 'ok-txt'}">${fmtMoney2(netAfter)}</b></small></div>`;
   }
 
   function dispRowsHTML(c) {
@@ -572,13 +735,13 @@ const Expenses = (() => {
       if (catLow && String(e.category || '').trim().toLowerCase() !== catLow) return false;
       if (ui.origin && normDisp(e.origin) !== normDisp(ui.origin)) return false;
       if (ui.status && String(e.status || '').toLowerCase() !== ui.status.toLowerCase()) return false;
-      if (q && ![e.date, e.origin, e.category, e.concept, e.status, e.invoice, e.notes].some((x) => String(x || '').toLowerCase().includes(q))) return false;
+      if (q && ![e.date, e.origin, e.category, e.concept, e.status, e.invoice, e.notes, e.attachmentName].some((x) => String(x || '').toLowerCase().includes(q))) return false;
       return true;
     });
     if (ui.sort === 'date_desc') list.sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.created || 0) - (a.created || 0));
     else if (ui.sort === 'date_asc') list.sort((a, b) => (a.date || '').localeCompare(b.date || '') || (a.created || 0) - (b.created || 0));
-    else if (ui.sort === 'amt_desc') list.sort((a, b) => num(b.amount) - num(a.amount));
-    else if (ui.sort === 'amt_asc') list.sort((a, b) => num(a.amount) - num(b.amount));
+    else if (ui.sort === 'amt_desc') list.sort((a, b) => expenseMetrics(b).total - expenseMetrics(a).total);
+    else if (ui.sort === 'amt_asc') list.sort((a, b) => expenseMetrics(a).total - expenseMetrics(b).total);
     return list;
   }
 
@@ -592,14 +755,14 @@ const Expenses = (() => {
     content.innerHTML = `
       <div class="exp-kpis">
         <div class="card ekpi"><span>Presupuesto / Capital</span><b>${t.budget ? fmtMoney2(t.budget) : 'Sin definir'}</b><small><a href="#ajustes">Configurar en Ajustes</a></small></div>
-        <div class="card ekpi"><span>Pagado</span><b class="accent-txt">${fmtMoney2(t.paid)}</b><small>${t.budget ? Math.round((t.paid / t.budget) * 100) + '% del total' : 'Gastos Pagados'}</small></div>
-        <div class="card ekpi"><span>Pendiente / Previsto</span><b class="warn-txt">${fmtMoney2(t.pending)}</b><small>Comprometido sin pagar</small></div>
-        <div class="card ekpi"><span>Restante disponible</span><b class="${t.budget && t.remainingAll < 0 ? 'danger-txt' : 'ok-txt'}">${t.budget ? fmtMoney2(t.remainingAll) : '—'}</b><small>${t.dispensed ? `Liquidez dispuesta: ${fmtMoney2(t.liquidity)}` : 'Sobre presupuesto'}</small></div>
+        <div class="card ekpi"><span>Pagado</span><b class="accent-txt">${fmtMoney2(t.paid)}</b><small>${t.budget ? Math.round((t.paid / t.budget) * 100) + '% del presupuesto' : 'Gastos abonados'}</small></div>
+        <div class="card ekpi"><span>Pendiente de pago</span><b class="${t.pending > 0 ? 'warn-txt' : 'ok-txt'}">${fmtMoney2(t.pending)}</b><small>${t.pendingItems.length ? `${t.pendingItems.length} pago${t.pendingItems.length === 1 ? '' : 's'} por liquidar` : 'Sin pagos pendientes'}</small></div>
+        <div class="card ekpi"><span>Restante disponible</span><b class="${t.budget && t.remainingAll < 0 ? 'danger-txt' : 'ok-txt'}">${t.budget ? fmtMoney2(t.remainingAll) : '—'}</b><small>${t.dispensed ? `Liquidez en cuenta: ${fmtMoney2(t.liquidity)}` : 'Sobre presupuesto'}</small></div>
       </div>
       <div class="toolbar">
-        <div class="search">${icon('search', 16)}<input id="eSearch" value="${esc(ui.q)}" placeholder="Buscar proveedor, concepto, factura, origen…"></div>
+        <div class="search">${icon('search', 16)}<input id="eSearch" value="${esc(ui.q)}" placeholder="Buscar proveedor, concepto, factura, PDF, origen…"></div>
         <select id="eCat" title="Categoría / Partida"><option value="">Todas las partidas (${cats.length})</option>${cats.map((c) => `<option value="${esc(c)}" ${c.toLowerCase() === String(ui.cat || '').toLowerCase() && ui.cat ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
-        <button class="btn sm" data-ea="manageCats" title="Crear o editar categorías / partidas">${icon('tag', 14)} Partidas</button>
+        <button class="btn sm" data-ea="manageCats" title="Crear o editar categorías / partidas y objetivos">${icon('tag', 14)} Partidas</button>
         <select id="eOrigin" title="Disposición / Origen"><option value="">Todos los orígenes</option>${origins.map((o) => `<option value="${esc(o)}" ${normDisp(o) === normDisp(ui.origin) && ui.origin ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>
         <select id="eStatus" title="Estado"><option value="">Todos los estados</option>${statuses.map((s) => `<option value="${esc(s)}" ${s.toLowerCase() === String(ui.status || '').toLowerCase() && ui.status ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>
         <select id="eSort" title="Ordenar">
@@ -613,10 +776,19 @@ const Expenses = (() => {
     renderRegistryBody();
   }
 
+  function attachmentBadgeHTML(e) {
+    if (e.attachment) {
+      const isP = PhotoStore.isPdfRef(e.attachment, e.attachmentMime);
+      const lbl = isP ? 'PDF' : 'Foto';
+      const ic = isP ? 'pdf' : 'image';
+      return `<button type="button" class="att-chip ${isP ? 'pdf' : 'img'}" data-ea="viewAtt" title="Abrir ${esc(e.attachmentName || lbl)}">${icon(ic, 13)}<span>${lbl}</span></button>`;
+    }
+    return `<button type="button" class="icon-btn sm att-upload-inline" data-ea="quickAttach" title="Subir PDF o foto de factura">${icon('paperclip', 14)}</button>`;
+  }
+
   function renderRegistryBody() {
     const host = $('#eRegBody'); if (!host) return;
     const all = S().expenses || [];
-    const t = totals();
     const list = filtered();
     if (!list.length) {
       host.innerHTML = `<div class="empty card">${icon('receipt', 42)}
@@ -626,8 +798,8 @@ const Expenses = (() => {
       </div>`;
       return;
     }
-    const remMap = withComputedRemaining(all);
-    const sumFiltered = list.reduce((a, e) => a + num(e.amount, 0), 0);
+    const sumPaid = list.reduce((a, e) => a + expenseMetrics(e).paid, 0);
+    const sumPend = list.reduce((a, e) => a + expenseMetrics(e).pending, 0);
 
     host.innerHTML = `
       <div class="card exp-table-wrap">
@@ -635,23 +807,32 @@ const Expenses = (() => {
           <thead>
             <tr>
               <th>Fecha</th><th>Disposición / Origen</th><th>Categoría / Partida</th><th>Proveedor / Concepto</th>
-              <th class="num">Importe</th><th>Estado</th><th>Nº Factura / Justificante</th><th class="num">Restante</th><th class="act"></th>
+              <th class="num">Pagado</th><th>Estado</th><th>Factura / Documento</th><th class="num">Pendiente pago</th><th class="act"></th>
             </tr>
           </thead>
           <tbody>
             ${list.map((e) => {
-              const rem = remMap.get(e.id);
-              const isManualRem = e.remaining !== null && e.remaining !== undefined && e.remaining !== '';
+              const m = expenseMetrics(e);
               const col = statusColor(e.status);
               return `<tr data-id="${e.id}">
                 <td class="nowrap">${esc(fmtDate(e.date) || e.date || '—')}</td>
                 <td>${esc(e.origin || '—')}</td>
                 <td><span class="tagc" style="--c:${catColor(e.category)}">${esc(e.category || 'General')}</span></td>
-                <td class="exp-concept"><b>${esc(e.concept || '—')}</b>${e.notes ? `<small>${esc(e.notes)}</small>` : ''}</td>
-                <td class="num nowrap"><b>${fmtMoney2(e.amount)}</b></td>
+                <td class="exp-concept"><b>${esc(e.concept || '—')}</b>${m.pending > 0 && m.paid > 0 ? `<small class="muted">Total acordado: ${fmtMoney2(m.total)}</small>` : ''}${e.notes ? `<small>${esc(e.notes)}</small>` : ''}</td>
+                <td class="num nowrap"><b>${fmtMoney2(m.paid)}</b></td>
                 <td><button class="pill pill-btn" data-ea="toggleStatus" style="--c:${col}" title="Pulsa para alternar Pagado / Pendiente">${esc(e.status || 'Pagado')}</button></td>
-                <td class="mono">${esc(e.invoice || '—')}</td>
-                <td class="num nowrap ${rem < 0 ? 'danger-txt' : ''}" title="${isManualRem ? 'Valor manual / importado' : 'Calculado automáticamente'}">${t.budget || isManualRem ? fmtMoney2(rem) : '—'}</td>
+                <td>
+                  <div class="inv-cell">
+                    ${e.invoice ? `<span class="mono">${esc(e.invoice)}</span>` : (!e.attachment ? '<span class="muted">—</span>' : '')}
+                    ${attachmentBadgeHTML(e)}
+                    ${e.attachment ? `<button type="button" class="icon-btn sm att-upload-inline" data-ea="quickAttach" title="Cambiar PDF / foto adjunta">${icon('paperclip', 13)}</button>` : ''}
+                  </div>
+                </td>
+                <td class="num nowrap">
+                  ${m.pending > 0.004
+                    ? `<div class="pend-cell"><b class="warn-txt">${fmtMoney2(m.pending)}</b><button type="button" class="btn sm pay-btn" data-ea="payPending" title="Registrar pago de este importe pendiente">${icon('check', 13)} Liquidar</button></div>`
+                    : `<span class="muted small">${m.cancelled ? 'Anulado' : 'Liquidado'}</span>`}
+                </td>
                 <td class="act">
                   <button class="icon-btn sm" data-ea="edit" title="Editar">${icon('edit', 15)}</button>
                   <button class="icon-btn sm" data-ea="del" title="Eliminar">${icon('trash', 15)}</button>
@@ -660,67 +841,78 @@ const Expenses = (() => {
             }).join('')}
           </tbody>
           <tfoot>
-            <tr><td colspan="4"><b>Total mostrado (${list.length})</b></td><td class="num nowrap"><b>${fmtMoney2(sumFiltered)}</b></td><td colspan="4"></td></tr>
+            <tr><td colspan="4"><b>Total mostrado (${list.length})</b></td><td class="num nowrap"><b>${fmtMoney2(sumPaid)}</b></td><td colspan="2"></td><td class="num nowrap"><b class="${sumPend > 0 ? 'warn-txt' : 'muted'}">${sumPend > 0 ? fmtMoney2(sumPend) : '0,00 €'}</b></td><td></td></tr>
           </tfoot>
         </table>
       </div>
       <div class="exp-cards">
         ${list.map((e) => {
-          const rem = remMap.get(e.id);
-          const isManualRem = e.remaining !== null && e.remaining !== undefined && e.remaining !== '';
+          const m = expenseMetrics(e);
           const col = statusColor(e.status);
           return `<article class="card ecard" data-id="${e.id}">
             <div class="ec-top">
               <span class="tagc" style="--c:${catColor(e.category)}">${esc(e.category || 'General')}</span>
-              <button class="pill pill-btn" data-ea="toggleStatus" style="--c:${col}">${esc(e.status || 'Pagado')}</button>
+              <div style="display:flex;align-items:center;gap:6px">
+                ${e.attachment ? attachmentBadgeHTML(e) : ''}
+                <button class="pill pill-btn" data-ea="toggleStatus" style="--c:${col}">${esc(e.status || 'Pagado')}</button>
+              </div>
             </div>
             <div class="ec-main" data-ea="edit">
               <div class="ec-title">${esc(e.concept || 'Sin concepto')}</div>
-              <div class="ec-amount">${fmtMoney2(e.amount)}</div>
+              <div class="ec-amount">${fmtMoney2(m.paid)}</div>
             </div>
             <div class="ec-grid">
               <div><span>Fecha</span><b>${esc(fmtDate(e.date) || e.date || '—')}</b></div>
               <div><span>Origen</span><b>${esc(e.origin || '—')}</b></div>
               <div><span>Factura</span><b class="mono">${esc(e.invoice || '—')}</b></div>
-              <div><span>Restante</span><b class="${rem < 0 ? 'danger-txt' : ''}">${t.budget || isManualRem ? fmtMoney2(rem) : '—'}</b></div>
+              <div><span>Pendiente</span><b class="${m.pending > 0 ? 'warn-txt' : 'ok-txt'}">${m.pending > 0 ? fmtMoney2(m.pending) : 'Liquidado'}</b></div>
             </div>
             <div class="ec-foot">
+              ${m.pending > 0.004 ? `<button class="btn sm primary" data-ea="payPending">${icon('check', 14)} Liquidar</button>` : ''}
+              ${e.attachment
+                ? `<button class="btn sm ghost" data-ea="viewAtt">${icon(PhotoStore.isPdfRef(e.attachment, e.attachmentMime) ? 'pdf' : 'image', 14)} Ver factura</button>`
+                : `<button class="btn sm ghost" data-ea="quickAttach">${icon('paperclip', 14)} Subir PDF/foto</button>`}
               <button class="btn sm ghost" data-ea="edit">${icon('edit', 14)} Editar</button>
-              <button class="btn sm ghost danger-txt" data-ea="del">${icon('trash', 14)} Eliminar</button>
+              <button class="btn sm ghost danger-txt" data-ea="del">${icon('trash', 14)}</button>
             </div>
           </article>`;
         }).join('')}
       </div>`;
   }
 
-  /* ---------- Gestor directo de Categorías / Partidas ---------- */
+  /* ---------- Gestor directo de Categorías / Partidas + Presupuesto Objetivo ---------- */
   function openCategoriesModal() {
     Modal.open({
-      title: 'Partidas y Categorías del Proyecto',
+      title: 'Partidas y Presupuestos Objetivo',
       wide: true,
       body: `<div class="callout" style="margin-bottom:12px">${icon('tag', 18)}
-          <div>Aquí tienes todas las <b>partidas existentes e importadas de tu Excel</b>. Puedes añadir nuevas partidas, cambiarles el nombre (se actualiza en todos sus gastos y tareas) o eliminar las que no uses.</div>
+          <div>Gestiona tus <b>partidas existentes e importadas</b> y fija opcionalmente un <b>presupuesto objetivo (€)</b> para cada una. Si dejas el objetivo vacío, la app usará automáticamente el presupuesto marcado como <i>Elegido</i> en Obra.</div>
         </div>
-        <div style="display:flex;gap:8px;margin-bottom:14px">
-          <input class="input" id="ecNewName" placeholder="Escribe el nombre de la nueva partida / categoría (ej. Piscina, Energía solar…)" style="flex:1">
+        <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap">
+          <input class="input" id="ecNewName" placeholder="Nombre de nueva partida (ej. Piscina, Energía solar…)" style="flex:1 1 220px">
+          <input class="input" type="number" step="100" id="ecNewBudget" placeholder="Objetivo € (opcional)" style="width:165px">
           <button type="button" class="btn primary" id="ecAddBtn">${icon('plus', 16)} Crear partida</button>
         </div>
         <div id="ecListHost" style="max-height:54vh;overflow-y:auto;padding-right:2px"></div>`,
       foot: `<button class="btn primary" data-modal-close>Listo</button>`,
       onOpen(card) {
-        const inp = $('#ecNewName', card), host = $('#ecListHost', card);
+        const inp = $('#ecNewName', card), budInp = $('#ecNewBudget', card), host = $('#ecListHost', card);
         const drawList = () => {
           const cats = Store.allCategories();
           const exps = S().expenses || [];
           const tsks = S().tasks || [];
           host.innerHTML = `<div class="cat-list">${cats.map((c, idx) => {
             const cExps = exps.filter((e) => String(e.category || '').trim().toLowerCase() === c.toLowerCase());
-            const sum = cExps.reduce((a, e) => a + num(e.amount, 0), 0);
+            const sum = cExps.reduce((a, e) => a + expenseMetrics(e).total, 0);
             const nTask = tsks.filter((t) => String(t.category || '').trim().toLowerCase() === c.toLowerCase()).length;
-            return `<div class="cat-item" data-cname="${esc(c)}">
+            const bInfo = Store.categoryBudgetInfo(c);
+            const manualVal = bInfo.source === 'manual' ? bInfo.amount : '';
+            const autoPh = bInfo.source === 'quote' ? `Auto: ${fmtMoney(bInfo.amount)}` : (bInfo.source === 'tasks' ? `Tareas: ${fmtMoney(bInfo.amount)}` : 'Objetivo €');
+            return `<div class="cat-item" data-cname="${esc(c)}" style="flex-wrap:wrap">
               <i style="--c:${catColor(c)}"></i>
-              <input data-ec-rename="${esc(c)}" value="${esc(c)}" title="Edita el nombre y pulsa Enter o sal del campo">
-              <small class="nowrap" style="min-width:115px;text-align:right">${cExps.length} gast. (${fmtMoney(sum)})${nTask ? ` · ${nTask} tar.` : ''}</small>
+              <input data-ec-rename="${esc(c)}" value="${esc(c)}" style="flex:1 1 150px" title="Edita el nombre y pulsa Enter o sal del campo">
+              <input type="number" step="100" data-ec-budget="${esc(c)}" value="${manualVal}" placeholder="${esc(autoPh)}" style="width:135px" title="Presupuesto objetivo en € para esta partida">
+              <small class="nowrap" style="min-width:110px;text-align:right">${cExps.length} gast. (${fmtMoney(sum)})${nTask ? ` · ${nTask}t` : ''}</small>
               <button class="icon-btn sm" data-ec-up="${idx}" title="Subir" ${idx === 0 ? 'disabled' : ''}>${icon('chevron', 15, 'up')}</button>
               <button class="icon-btn sm" data-ec-del="${esc(c)}" title="Eliminar partida">${icon('trash', 14)}</button>
             </div>`;
@@ -732,20 +924,30 @@ const Expenses = (() => {
           const raw = inp.value.trim();
           if (!raw) { inp.focus(); return; }
           const res = Store.addCategory(raw);
-          if (!res.added) {
+          if (budInp.value.trim() !== '') Store.setCategoryBudget(res.name, num(budInp.value, 0));
+          if (!res.added && budInp.value.trim() === '') {
             toast(`La partida «<b>${esc(res.name)}</b>» ya existe`, 'warn');
             return;
           }
           inp.value = '';
+          budInp.value = '';
           drawList();
           render();
-          toast(`Partida «<b>${esc(res.name)}</b>» creada y disponible en Gastos y Tareas`, 'success');
+          toast(`Partida «<b>${esc(res.name)}</b>» guardada`, 'success');
           inp.focus();
         };
         $('#ecAddBtn', card).addEventListener('click', doAdd);
         inp.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); doAdd(); } });
+        budInp.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); doAdd(); } });
 
         host.addEventListener('change', (ev) => {
+          if (ev.target.dataset.ecBudget !== undefined) {
+            const cName = ev.target.dataset.ecBudget;
+            Store.setCategoryBudget(cName, ev.target.value.trim() === '' ? 0 : num(ev.target.value, 0));
+            render();
+            toast(`Objetivo de «<b>${esc(cName)}</b>» actualizado`, 'success');
+            return;
+          }
           const oldName = ev.target.dataset.ecRename;
           if (!oldName) return;
           const nv = ev.target.value.trim();
@@ -791,7 +993,101 @@ const Expenses = (() => {
     });
   }
 
-  /* ---------- Formulario de alta / edición ---------- */
+  /* ---------- Liquidar / Registrar siguiente pago de un gasto con saldo pendiente ---------- */
+  function openPayPendingModal(item) {
+    if (!item) return;
+    const m = expenseMetrics(item);
+    if (m.pending <= 0) { openForm(item); return; }
+    const origins = [...new Set([...(L().dispositions || []).map((d) => d.name), ...(S().expenses || []).map((x) => String(x.origin || '').trim()).filter(Boolean)])];
+    const isZeroPaidRow = m.paid <= 0.004;
+    let pendingAtt = null;
+
+    Modal.open({
+      title: `Registrar pago · ${esc(item.concept || item.category)}`,
+      body: `<div class="callout" style="margin-bottom:12px">${icon('euro', 18)}
+          <div>Pendiente actual de este proveedor/concepto: <b>${fmtMoney2(m.pending)}</b>${m.paid > 0 ? ` (ya pagado previamente: <b>${fmtMoney2(m.paid)}</b>)` : ''}.<br>
+          ${isZeroPaidRow ? 'Al abonar se actualizará este gasto pendiente con el pago realizado.' : 'Se creará un nuevo asiento con su fecha y disposición, descontando automáticamente el saldo pendiente del asiento original.'}</div>
+        </div>
+        <form id="payPendForm" class="grid2">
+          <label class="field"><span>Fecha del pago</span><input type="date" name="date" value="${localISO()}" required></label>
+          <label class="field"><span>Importe a pagar ahora (€)</span><input type="number" step="0.01" min="0.01" name="payAmount" value="${m.pending}" required></label>
+          <label class="field"><span>Disposición / Origen</span>
+            <select name="origin">
+              <option value="" ${!item.origin ? 'selected' : ''}>— Cuenta propia / Efectivo —</option>
+              ${origins.map((o) => `<option value="${esc(o)}" ${o === item.origin ? 'selected' : ''}>${esc(o)}</option>`).join('')}
+            </select>
+          </label>
+          <label class="field"><span>Nº Factura / Recibo</span><input name="invoice" value="${esc(isZeroPaidRow ? (item.invoice || '') : '')}" placeholder="Ej. FAC-2026-042"></label>
+          ${!isZeroPaidRow ? `<label class="field span2"><span>Concepto del nuevo pago</span><input name="concept" value="${esc('Liquidación · ' + (item.concept || item.category))}" required></label>` : ''}
+          <div class="field span2">
+            <span>Factura en PDF o Foto (opcional)</span>
+            <div class="imp-drop">
+              <input type="file" id="ppAttInp" accept=".pdf,application/pdf,image/*" hidden>
+              <button type="button" class="btn sm" id="ppAttBtn">${icon('paperclip', 14)} Subir PDF o foto de factura</button>
+              <span class="muted small" id="ppAttLbl">Ningún archivo seleccionado</span>
+            </div>
+          </div>
+        </form>`,
+      foot: `<button class="btn" data-modal-close>Cancelar</button><button class="btn primary" id="ppConfirmBtn">${icon('check', 16)} Registrar pago</button>`,
+      onOpen(card) {
+        const inp = $('#ppAttInp', card), lbl = $('#ppAttLbl', card);
+        $('#ppAttBtn', card).addEventListener('click', () => inp.click());
+        inp.addEventListener('change', async () => {
+          const f = inp.files && inp.files[0]; if (!f) return;
+          try {
+            pendingAtt = await processInvoiceFile(f);
+            lbl.innerHTML = `<b>${esc(pendingAtt.name)}</b> (${pendingAtt.ext.toUpperCase()})`;
+          } catch (err) { toast(esc(err.message), 'error'); }
+        });
+        $('#ppConfirmBtn', card).addEventListener('click', async () => {
+          const form = $('#payPendForm', card); if (!form.reportValidity()) return;
+          const btn = $('#ppConfirmBtn', card); btn.disabled = true;
+          const fd = new FormData(form);
+          const payNow = Math.max(0.01, num(fd.get('payAmount'), m.pending));
+          const left = Math.max(0, Math.round((m.pending - payNow) * 100) / 100);
+          const dt = String(fd.get('date') || localISO());
+          const orig = String(fd.get('origin') || '').trim();
+          const inv = String(fd.get('invoice') || '').trim();
+
+          if (isZeroPaidRow) {
+            item.date = dt;
+            item.amount = payNow;
+            if (orig) item.origin = orig;
+            if (inv) item.invoice = inv;
+            item.status = left > 0 ? 'Parcial' : 'Pagado';
+            item.remaining = left > 0 ? left : null;
+            if (pendingAtt) {
+              item.attachment = await PhotoStore.saveAttachment(pendingAtt.dataUrl, { customId: 'fac_' + item.id, folder: 'data/facturas', ext: pendingAtt.ext });
+              item.attachmentName = pendingAtt.name;
+              item.attachmentMime = pendingAtt.mime;
+            }
+          } else {
+            const nextExp = Object.assign(blankExpense(), {
+              date: dt,
+              origin: orig,
+              category: item.category || 'General',
+              concept: String(fd.get('concept') || ('Pago · ' + item.concept)).trim(),
+              amount: payNow,
+              status: 'Pagado',
+              invoice: inv,
+              remaining: null,
+            });
+            if (pendingAtt) {
+              nextExp.attachment = await PhotoStore.saveAttachment(pendingAtt.dataUrl, { customId: 'fac_' + nextExp.id, folder: 'data/facturas', ext: pendingAtt.ext });
+              nextExp.attachmentName = pendingAtt.name;
+              nextExp.attachmentMime = pendingAtt.mime;
+            }
+            item.remaining = left > 0 ? left : null;
+            S().expenses.unshift(nextExp);
+          }
+          Store.save(); Modal.close(); render();
+          toast(left > 0 ? `Pago de ${fmtMoney2(payNow)} registrado (quedan ${fmtMoney2(left)} pendientes)` : `Pago de ${fmtMoney2(payNow)} liquidado por completo`, 'success');
+        });
+      },
+    });
+  }
+
+  /* ---------- Formulario de alta / edición (con pagos fraccionados y PDF/Foto) ---------- */
   function openForm(item) {
     const isNew = !item;
     const e = item ? clone(item) : Object.assign(blankExpense(), { category: ui.cat || Store.allCategories()[0] || 'General' });
@@ -800,12 +1096,19 @@ const Expenses = (() => {
     const cats = Store.allCategories();
     if (e.category && !cats.some((c) => c.toLowerCase() === e.category.toLowerCase())) cats.push(e.category);
     const curCat = cats.find((c) => c.toLowerCase() === String(e.category || '').toLowerCase()) || cats[0] || 'General';
+    const curM = expenseMetrics(e);
+    const initAgreed = e.totalAgreed !== null && e.totalAgreed !== undefined ? e.totalAgreed : (curM.pending > 0 && curM.paid > 0 ? curM.total : '');
+
+    let attRef = e.attachment || '';
+    let attName = e.attachmentName || '';
+    let attMime = e.attachmentMime || '';
+    let newAttFile = null; // { dataUrl, ext, mime, name }
 
     Modal.open({
-      title: isNew ? 'Nuevo gasto' : 'Editar gasto',
+      title: isNew ? 'Nuevo gasto / factura' : 'Editar gasto / factura',
+      wide: true,
       body: `<form id="expForm" class="grid2">
         <label class="field"><span>Fecha</span><input type="date" name="date" value="${esc(e.date || localISO())}" required></label>
-        <label class="field"><span>Importe (€)</span><input type="number" name="amount" step="0.01" value="${e.amount || ''}" placeholder="0,00" required></label>
         <div class="field">
           <span>Disposición / Origen</span>
           <select id="expOriginSel" name="originSel">
@@ -823,17 +1126,88 @@ const Expenses = (() => {
           </select>
           <input id="expCatNew" placeholder="Nombre de la nueva partida (ej. Piscina, Solar…)" style="display:none;margin-top:6px">
         </div>
-        <label class="field span2"><span>Proveedor / Concepto</span><input name="concept" value="${esc(e.concept)}" placeholder="Ej. Reformas López · Certificación 1" required></label>
-        <label class="field"><span>Estado</span><select name="status">${STATUS.map((s) => `<option value="${s.id}" ${s.id.toLowerCase() === String(e.status).toLowerCase() ? 'selected' : ''}>${s.id}</option>`).join('')}</select></label>
+        <label class="field"><span>Estado</span><select id="expStatusSel" name="status">${STATUS.map((s) => `<option value="${s.id}" ${s.id.toLowerCase() === String(e.status).toLowerCase() ? 'selected' : ''}>${s.id}</option>`).join('')}</select></label>
+
+        <label class="field span2"><span>Proveedor / Concepto</span><input name="concept" value="${esc(e.concept)}" placeholder="Ej. Reformas López · Primer pago cocina (50%)" required></label>
+
+        <div class="field span2 frac-box">
+          <div class="frac-grid">
+            <label class="field"><span>Importe pagado hoy (€)</span><input type="number" id="expAmtInp" name="amount" step="0.01" value="${e.amount !== '' && e.amount !== undefined ? e.amount : ''}" placeholder="0,00" required></label>
+            <label class="field"><span>Total acordado (€, si es pago parcial)</span><input type="number" id="expAgreedInp" name="totalAgreed" step="0.01" value="${initAgreed}" placeholder="Opcional (ej. 7.727,50)"></label>
+            <label class="field"><span>Restante pendiente de pagar (€)</span><input type="number" id="expRemInp" name="remaining" step="0.01" value="${e.remaining !== null && e.remaining !== undefined ? e.remaining : ''}" placeholder="0,00 (liquidado)"></label>
+          </div>
+          <small class="muted">Si pagas una señal (ej. 50%), escribe el <b>Total acordado</b> y se calculará solo lo que queda pendiente de pagar a ese proveedor.</small>
+        </div>
+
         <label class="field"><span>Nº Factura / Justificante</span><input name="invoice" value="${esc(e.invoice)}" placeholder="Ej. FAC-2026-001"></label>
-        <label class="field span2"><span>Restante manual (€, opcional)</span><input type="number" name="remaining" step="0.01" value="${e.remaining !== null && e.remaining !== undefined ? e.remaining : ''}" placeholder="Dejar vacío para calcular automáticamente"></label>
-        <label class="field span2"><span>Notas</span><textarea name="notes" rows="2" placeholder="Observaciones opcionales…">${esc(e.notes || '')}</textarea></label>
+        <div class="field">
+          <span>Factura / Ticket adjunto (PDF o Foto)</span>
+          <div class="imp-drop" style="padding:7px 10px">
+            <input type="file" id="expAttInp" accept=".pdf,application/pdf,image/*" hidden>
+            <button type="button" class="btn sm" id="expAttPick">${icon('paperclip', 15)} <span id="expAttPickLbl">${attRef ? 'Cambiar PDF / foto' : 'Subir PDF o foto'}</span></button>
+            <div id="expAttActions" style="display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap"></div>
+          </div>
+        </div>
+
+        <label class="field span2"><span>Notas</span><textarea name="notes" rows="2" placeholder="Condiciones de pago, vencimiento del resto, garantía…">${esc(e.notes || '')}</textarea></label>
       </form>`,
       foot: `<button class="btn" data-modal-close>Cancelar</button><button class="btn primary" id="expSaveBtn">${icon('check', 16)} Guardar</button>`,
       onOpen(card) {
         const form = $('#expForm', card);
         const catSel = $('#expCatSel', card), catNew = $('#expCatNew', card);
         const origSel = $('#expOriginSel', card), origNew = $('#expOriginNew', card);
+        const amtInp = $('#expAmtInp', card), agreedInp = $('#expAgreedInp', card), remInp = $('#expRemInp', card), stSel = $('#expStatusSel', card);
+        const attInp = $('#expAttInp', card), attActions = $('#expAttActions', card), attPickLbl = $('#expAttPickLbl', card);
+
+        const renderAttState = () => {
+          const curUrl = newAttFile ? newAttFile.dataUrl : attRef;
+          const curName = newAttFile ? newAttFile.name : (attName || (attRef ? attRef.split('/').pop() : ''));
+          const curMime = newAttFile ? newAttFile.mime : attMime;
+          attPickLbl.textContent = curUrl ? 'Cambiar PDF / foto' : 'Subir PDF o foto';
+          if (!curUrl) {
+            attActions.innerHTML = '<span class="muted small">PDF o imagen</span>';
+            return;
+          }
+          const isP = PhotoStore.isPdfRef(curUrl, curMime) || /\.pdf$/i.test(curName);
+          attActions.innerHTML = `
+            <button type="button" class="att-chip ${isP ? 'pdf' : 'img'}" id="expAttPreviewBtn" title="${esc(curName)}">
+              ${icon(isP ? 'pdf' : 'image', 13)}<span>Ver ${isP ? 'PDF' : 'Foto'}${curName ? ' · ' + esc(curName.slice(0, 18)) : ''}</span>
+            </button>
+            <button type="button" class="icon-btn sm danger-txt" id="expAttRemoveBtn" title="Quitar adjunto">${icon('trash', 14)}</button>`;
+          $('#expAttPreviewBtn', attActions)?.addEventListener('click', () => {
+            PhotoStore.openAttachmentModal(curUrl, { title: curName || 'Factura adjunta', fileName: curName, mime: curMime });
+          });
+          $('#expAttRemoveBtn', attActions)?.addEventListener('click', () => {
+            newAttFile = null; attRef = ''; attName = ''; attMime = '';
+            attInp.value = '';
+            renderAttState();
+          });
+        };
+        renderAttState();
+
+        $('#expAttPick', card).addEventListener('click', () => attInp.click());
+        attInp.addEventListener('change', async () => {
+          const f = attInp.files && attInp.files[0]; if (!f) return;
+          try {
+            newAttFile = await processInvoiceFile(f);
+            renderAttState();
+          } catch (err) {
+            toast(esc(err.message || 'Archivo no válido'), 'error');
+          }
+        });
+
+        const recomputeRem = () => {
+          const agRaw = agreedInp.value.trim();
+          if (agRaw === '') return;
+          const ag = Math.max(0, num(agRaw, 0));
+          const pd = Math.max(0, num(amtInp.value, 0));
+          const rem = Math.max(0, Math.round((ag - pd) * 100) / 100);
+          remInp.value = rem > 0 ? rem : '';
+          if (pd === 0 && rem > 0) stSel.value = 'Pendiente';
+          else if (pd > 0 && rem > 0 && stSel.value === 'Pendiente') stSel.value = 'Parcial';
+        };
+        agreedInp.addEventListener('input', recomputeRem);
+        amtInp.addEventListener('input', () => { if (agreedInp.value.trim() !== '') recomputeRem(); });
 
         const syncCatNew = () => {
           const isN = catSel.value === '__new__';
@@ -852,8 +1226,10 @@ const Expenses = (() => {
           if (isN) setTimeout(() => origNew.focus(), 20);
         });
 
-        const save = () => {
+        const save = async () => {
           if (!form.reportValidity()) return;
+          const saveBtn = $('#expSaveBtn', card);
+          saveBtn.disabled = true;
           const fd = new FormData(form);
           let finalCat = String(fd.get('categorySel') || '').trim();
           if (finalCat === '__new__') {
@@ -865,19 +1241,37 @@ const Expenses = (() => {
           let finalOrig = String(fd.get('originSel') || '').trim();
           if (finalOrig === '__new__') finalOrig = origNew.value.trim();
 
+          let savedAtt = attRef;
+          let savedAttName = attName;
+          let savedAttMime = attMime;
+          if (newAttFile) {
+            savedAtt = await PhotoStore.saveAttachment(newAttFile.dataUrl, {
+              customId: 'fac_' + e.id,
+              folder: 'data/facturas',
+              ext: newAttFile.ext,
+            });
+            savedAttName = newAttFile.name;
+            savedAttMime = newAttFile.mime;
+          }
+
           const remRaw = String(fd.get('remaining') || '').trim();
+          const agRaw = String(fd.get('totalAgreed') || '').trim();
           const data = {
             date: String(fd.get('date') || localISO()),
             origin: finalOrig,
             category: finalCat,
             concept: String(fd.get('concept') || '').trim(),
             amount: num(fd.get('amount'), 0),
+            totalAgreed: agRaw === '' ? null : num(agRaw, null),
             status: String(fd.get('status') || 'Pagado').trim(),
             invoice: String(fd.get('invoice') || '').trim(),
             remaining: remRaw === '' ? null : num(remRaw, null),
+            attachment: savedAtt,
+            attachmentName: savedAttName,
+            attachmentMime: savedAttMime,
             notes: String(fd.get('notes') || '').trim(),
           };
-          if (isNew) { S().expenses.unshift(Object.assign(blankExpense(), data)); toast(`Gasto añadido en «<b>${esc(finalCat)}</b>»`, 'success'); }
+          if (isNew) { S().expenses.unshift(Object.assign(e, data)); toast(`Gasto añadido en «<b>${esc(finalCat)}</b>»`, 'success'); }
           else { Object.assign(item, data); toast('Gasto actualizado', 'success'); }
           Store.save(); Modal.close(); render();
         };
@@ -1065,12 +1459,14 @@ const Expenses = (() => {
 
   function exportExcel() {
     const all = S().expenses || [];
-    const remMap = withComputedRemaining(all);
-    const data = [HEADERS, ...all.map((e) => [
-      e.date || '', e.origin || '', e.category || '', e.concept || '',
-      num(e.amount, 0), e.status || '', e.invoice || '',
-      remMap.has(e.id) ? Math.round(remMap.get(e.id) * 100) / 100 : '',
-    ])];
+    const data = [HEADERS, ...all.map((e) => {
+      const m = expenseMetrics(e);
+      return [
+        e.date || '', e.origin || '', e.category || '', e.concept || '',
+        m.paid, e.status || '', e.invoice || (e.attachmentName ? `[Adjunto: ${e.attachmentName}]` : ''),
+        m.pending > 0 ? m.pending : '',
+      ];
+    })];
     if (window.XLSX) {
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(data), 'Registro de Gastos');
@@ -1090,5 +1486,35 @@ const Expenses = (() => {
     toast('Gastos exportados a CSV', 'success');
   }
 
-  return { init, show: render, render, totals, openForm };
+  function focusExpense(id, action = 'highlight') {
+    const item = (S().expenses || []).find((x) => x.id === id);
+    ui.tab = 'registro';
+    ui.q = '';
+    ui.cat = '';
+    ui.origin = '';
+    ui.status = '';
+    if (location.hash !== '#gastos') location.hash = '#gastos';
+    render();
+    setTimeout(() => {
+      if (!item) return;
+      if (action === 'attachment' && item.attachment) openExpenseAttachment(item);
+      else if (action === 'pay' && expenseMetrics(item).pending > 0) openPayPendingModal(item);
+      else if (action === 'edit') openForm(item);
+    }, 60);
+  }
+
+  function filterByCategory(catName) {
+    ui.tab = 'registro';
+    ui.cat = catName || '';
+    ui.origin = '';
+    ui.q = '';
+    if (location.hash !== '#gastos') location.hash = '#gastos';
+    render();
+  }
+
+  return {
+    init, show: render, render, totals, expenseMetrics, computeLoan,
+    openForm, openCategoriesModal, openExpenseAttachment, openPayPendingModal,
+    focusExpense, filterByCategory,
+  };
 })();
