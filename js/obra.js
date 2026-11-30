@@ -476,11 +476,16 @@ const Obra = (() => {
 
   function openQuoteModal(item) {
     const isNew = !item;
-    const q = item ? clone(item) : { id: uid(), category: S().categories[0] || 'General', provider: '', amount: 0, days: 0, includes: '', excludes: '', status: 'En estudio', notes: '' };
+    const allCats = Store.allCategories();
+    const q = item ? clone(item) : { id: uid(), category: allCats[0] || 'General', provider: '', amount: 0, days: 0, includes: '', excludes: '', status: 'En estudio', notes: '' };
+    if (q.category && !allCats.includes(q.category)) allCats.push(q.category);
     Modal.open({
       title: isNew ? 'Nuevo presupuesto' : 'Editar presupuesto',
       body: `<form id="qForm" class="grid2">
-        <label class="field"><span>Partida / Categoría</span><input name="category" list="qCats" value="${esc(q.category)}" required><datalist id="qCats">${S().categories.map((c) => `<option value="${esc(c)}">`).join('')}</datalist></label>
+        <label class="field"><span>Partida / Categoría</span>
+          <select id="qCatSel" name="category">${allCats.map((c) => `<option value="${esc(c)}" ${c === q.category ? 'selected' : ''}>${esc(c)}</option>`).join('')}<option value="__new__">+ Crear nueva partida…</option></select>
+          <input id="qCatNew" placeholder="Nombre de la nueva partida…" style="display:none;margin-top:6px">
+        </label>
         <label class="field"><span>Proveedor / Empresa</span><input name="provider" value="${esc(q.provider)}" required placeholder="Ej. Ventanas Norte"></label>
         <label class="field"><span>Importe total (€)</span><input type="number" step="0.01" name="amount" value="${q.amount || ''}" required></label>
         <label class="field"><span>Plazo (días)</span><input type="number" name="days" value="${q.days || ''}"></label>
@@ -490,10 +495,22 @@ const Obra = (() => {
       </form>`,
       foot: `<button class="btn" data-modal-close>Cancelar</button><button class="btn primary" id="qSave">${icon('check', 16)} Guardar</button>`,
       onOpen(card) {
+        const catSel = $('#qCatSel', card), catNew = $('#qCatNew', card);
+        catSel.addEventListener('change', () => {
+          const isN = catSel.value === '__new__';
+          catNew.style.display = isN ? '' : 'none';
+          catNew.required = isN;
+          if (isN) catNew.focus();
+        });
         $('#qSave', card).addEventListener('click', () => {
           const form = $('#qForm', card); if (!form.reportValidity()) return;
           const fd = new FormData(form);
-          const data = { category: String(fd.get('category')).trim() || 'General', provider: String(fd.get('provider')).trim(), amount: num(fd.get('amount'), 0), days: num(fd.get('days'), 0), status: fd.get('status'), includes: String(fd.get('includes')).trim(), excludes: String(fd.get('excludes')).trim() };
+          let chosenCat = String(fd.get('category') || '').trim();
+          if (chosenCat === '__new__') {
+            const added = Store.addCategory(catNew.value);
+            chosenCat = added.name || 'General';
+          }
+          const data = { category: chosenCat || 'General', provider: String(fd.get('provider')).trim(), amount: num(fd.get('amount'), 0), days: num(fd.get('days'), 0), status: fd.get('status'), includes: String(fd.get('includes')).trim(), excludes: String(fd.get('excludes')).trim() };
           if (isNew) S().quotes.unshift(Object.assign(q, data)); else Object.assign(item, data);
           Store.save(); Modal.close(); render(); toast('Presupuesto guardado', 'success');
         });

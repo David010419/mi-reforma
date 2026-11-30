@@ -527,7 +527,16 @@ const GitHubSync = (() => {
         if (lp.bgImage && !rp.bgImage) rp.bgImage = lp.bgImage;
       }
     });
-    // Unir tareas y gastos por id sin perder ninguno
+    // Unir categorías, tareas y gastos sin perder ninguno
+    if (!Array.isArray(merged.categories)) merged.categories = [...DEFAULT_CATS];
+    const catLower = new Set(merged.categories.map((c) => String(c || '').trim().toLowerCase()));
+    (locData.categories || []).forEach((c) => {
+      const clean = String(c || '').trim();
+      if (clean && !catLower.has(clean.toLowerCase())) {
+        catLower.add(clean.toLowerCase());
+        merged.categories.push(clean);
+      }
+    });
     ['tasks', 'expenses', 'diary', 'contacts', 'materials', 'quotes'].forEach((k) => {
       const map = new Map((merged[k] || []).map((x) => [x.id, x]));
       (locData[k] || []).forEach((x) => { if (x && x.id && !map.has(x.id)) merged[k].push(clone(x)); });
@@ -1113,15 +1122,31 @@ const Store = {
     d.project = Object.assign({}, base.project, d.project || {});
     d.settings = Object.assign({}, base.settings, d.settings || {});
     if (!Array.isArray(d.categories) || !d.categories.length) d.categories = [...base.categories];
+    // Normalizar y deduplicar categorías existentes (respetando mayúsculas/acentos originales)
+    const canonCats = [];
+    const byLower = new Map();
+    const ensureCat = (raw) => {
+      const clean = String(raw || '').trim();
+      if (!clean) return '';
+      const low = clean.toLowerCase();
+      if (byLower.has(low)) return byLower.get(low);
+      byLower.set(low, clean);
+      canonCats.push(clean);
+      return clean;
+    };
+    d.categories.forEach(ensureCat);
+    if (!canonCats.length) base.categories.forEach(ensureCat);
+
     d.tasks = (Array.isArray(d.tasks) ? d.tasks : []).map((t) => {
       const n = Object.assign(blankTask(), t);
       ['tags', 'subtasks', 'comments', 'links'].forEach((k) => { if (!Array.isArray(n[k])) n[k] = []; });
-      if (n.category && !d.categories.includes(n.category)) d.categories.push(n.category);
+      n.category = ensureCat(n.category) || 'General';
       return n;
     });
     d.expenses = (Array.isArray(d.expenses) ? d.expenses : []).map((e) => {
       const n = Object.assign(blankExpense(), e);
       n.amount = num(n.amount, 0);
+      n.category = ensureCat(n.category) || 'General';
       n.remaining = (n.remaining === '' || n.remaining === null || n.remaining === undefined) ? null : num(n.remaining, null);
       return n;
     });
@@ -1133,6 +1158,8 @@ const Store = {
     if (!Array.isArray(d.electrical.differentials) || !d.electrical.differentials.length) d.electrical.differentials = defE.differentials;
     if (!Array.isArray(d.electrical.circuits) || !d.electrical.circuits.length) d.electrical.circuits = defE.circuits;
     ['diary', 'contacts', 'materials', 'quotes'].forEach((k) => { if (!Array.isArray(d[k])) d[k] = []; });
+    d.quotes.forEach((q) => { if (q && q.category) q.category = ensureCat(q.category); });
+    d.categories = canonCats;
     if (!Array.isArray(d.plans) || !d.plans.length) d.plans = base.plans;
     d.plans.forEach((p) => {
       if (!Array.isArray(p.elements)) p.elements = [];
@@ -1189,6 +1216,70 @@ const Store = {
     this._explicitPlanWipe = true;
     this.state = this.migrate(data);
     this.saveNow({ sync: true, forceOverwrite: !!opts.forceOverwrite });
+  },
+  allCategories() {
+    const s = this.state;
+    if (!s) return [...DEFAULT_CATS];
+    if (!Array.isArray(s.categories)) s.categories = [...DEFAULT_CATS];
+    const byLower = new Map();
+    s.categories.forEach((c) => {
+      const clean = String(c || '').trim();
+      if (clean && !byLower.has(clean.toLowerCase())) byLower.set(clean.toLowerCase(), clean);
+    });
+    const collect = (raw) => {
+      const clean = String(raw || '').trim();
+      if (!clean) return;
+      const low = clean.toLowerCase();
+      if (!byLower.has(low)) {
+        byLower.set(low, clean);
+        s.categories.push(clean);
+      }
+    };
+    (s.expenses || []).forEach((e) => collect(e && e.category));
+    (s.tasks || []).forEach((t) => collect(t && t.category));
+    (s.quotes || []).forEach((q) => collect(q && q.category));
+    return [...byLower.values()];
+  },
+  addCategory(rawName) {
+    const clean = String(rawName || '').trim();
+    if (!clean) return { added: false, name: '' };
+    const all = this.allCategories();
+    const existing = all.find((c) => c.toLowerCase() === clean.toLowerCase());
+    if (existing) return { added: false, name: existing };
+    this.state.categories.push(clean);
+    this.save();
+    return { added: true, name: clean };
+  },
+  renameCategory(oldName, rawNewName) {
+    const clean = String(rawNewName || '').trim();
+    if (!clean || !oldName) return false;
+    const s = this.state;
+    const dup = s.categories.find((c) => c !== oldName && c.toLowerCase() === clean.toLowerCase());
+    const finalName = dup || clean;
+    if (dup) {
+      s.categories = s.categories.filter((c) => c !== oldName);
+    } else {
+      const idx = s.categories.indexOf(oldName);
+      if (idx >= 0) s.categories[idx] = finalName;
+      else s.categories.push(finalName);
+    }
+    (s.tasks || []).forEach((x) => { if (x.category === oldName) x.category = finalName; });
+    (s.expenses || []).forEach((x) => { if (x.category === oldName) x.category = finalName; });
+    (s.quotes || []).forEach((x) => { if (x.category === oldName) x.category = finalName; });
+    this.save();
+    return finalName;
+  },
+  deleteCategory(name, fallback = 'General') {
+    const s = this.state;
+    if (!s || s.categories.length <= 1) return false;
+    const target = fallback && fallback !== name ? fallback : (s.categories.find((c) => c !== name) || 'General');
+    if (!s.categories.includes(target)) s.categories.unshift(target);
+    s.categories = s.categories.filter((c) => c !== name);
+    (s.tasks || []).forEach((x) => { if (x.category === name) x.category = target; });
+    (s.expenses || []).forEach((x) => { if (x.category === name) x.category = target; });
+    (s.quotes || []).forEach((x) => { if (x.category === name) x.category = target; });
+    this.save();
+    return target;
   },
   on(fn) { this._subs.push(fn); },
   emit(fromRemote = false) { this._subs.forEach((f) => { try { f(fromRemote); } catch (e) { console.error(e); } }); },

@@ -189,11 +189,9 @@ const Settings = (() => {
       if (t.dataset.gh === 'auto') { GitHubSync.saveCfg({ auto: t.checked }); return; }
       if (t.dataset.cat !== undefined) {
         const i = +t.dataset.cat, old = S().categories[i], nv = t.value.trim();
-        if (!nv || (nv !== old && S().categories.includes(nv))) { t.value = old; toast('Nombre no válido o repetido', 'warn'); return; }
-        S().categories[i] = nv;
-        S().tasks.forEach((x) => { if (x.category === old) x.category = nv; });
-        (S().expenses || []).forEach((x) => { if (x.category === old) x.category = nv; });
-        Store.save(); render(); return;
+        if (!nv) { t.value = old; toast('El nombre no puede estar vacío', 'warn'); return; }
+        Store.renameCategory(old, nv);
+        render(); return;
       }
       if (t.id === 'importFile' && t.files[0]) {
         const fr = new FileReader();
@@ -231,15 +229,17 @@ const Settings = (() => {
         case 'ghHistory': GitHubSync.openHistoryModal(); break;
         case 'addCat': addCat(); break;
         case 'delCat': {
-          const i = +b.dataset.i, c = S().categories[i];
-          if (S().categories.length <= 1) { toast('Debe quedar al menos una categoría', 'warn'); return; }
-          const n = S().tasks.filter((t) => t.category === c).length;
-          const target = S().categories.find((x, j) => j !== i);
-          if (n && !confirm(`Hay ${n} tarea(s) en «${c}». Se moverán a «${target}». ¿Continuar?`)) return;
-          S().tasks.forEach((t) => { if (t.category === c) t.category = target; });
-          S().categories.splice(i, 1); Store.save(); render(); break;
+          const cats = Store.allCategories();
+          const i = +b.dataset.i, c = cats[i];
+          if (cats.length <= 1) { toast('Debe quedar al menos una categoría', 'warn'); return; }
+          const nT = S().tasks.filter((t) => t.category === c).length;
+          const nE = (S().expenses || []).filter((e) => e.category === c).length;
+          const target = cats.find((x, j) => j !== i) || 'General';
+          if ((nT || nE) && !confirm(`Hay ${nE} gasto(s) y ${nT} tarea(s) en «${c}». Se moverán a «${target}». ¿Continuar?`)) return;
+          Store.deleteCategory(c, target);
+          render(); break;
         }
-        case 'catUp': { const i = +b.dataset.i; if (i > 0) { const c = S().categories; [c[i - 1], c[i]] = [c[i], c[i - 1]]; Store.save(); render(); } break; }
+        case 'catUp': { Store.allCategories(); const i = +b.dataset.i; if (i > 0) { const c = S().categories; [c[i - 1], c[i]] = [c[i], c[i - 1]]; Store.save(); render(); } break; }
         case 'export': download(`mi-reforma-copia-${localISO()}.json`, JSON.stringify(S(), null, 2), 'application/json'); toast('Copia de seguridad descargada', 'success'); break;
         case 'import': $('#importFile').click(); break;
         case 'csv': exportCSV(); break;
@@ -261,8 +261,10 @@ const Settings = (() => {
 
   function addCat() {
     const i = $('#newCat'); const v = i.value.trim(); if (!v) return;
-    if (S().categories.includes(v)) { toast('Esa categoría ya existe', 'warn'); return; }
-    S().categories.push(v); Store.save(); render();
+    const res = Store.addCategory(v);
+    if (!res.added) { toast('Esa categoría / partida ya existe', 'warn'); return; }
+    render();
+    toast(`Partida «<b>${esc(res.name)}</b>» añadida`, 'success');
     setTimeout(() => { const n = $('#newCat'); if (n) n.focus(); }, 0);
   }
 
@@ -348,13 +350,14 @@ const Settings = (() => {
 
         <section class="card scard">
           <h3>${icon('tag', 18)} Categorías / partidas</h3>
-          <div class="cat-list">${s.categories.map((c, i) => {
-            const n = s.tasks.filter((t) => t.category === c).length;
-            return `<div class="cat-item"><i style="--c:${catColor(c)}"></i><input data-cat="${i}" value="${esc(c)}"><small>${n}</small>
+          <div class="cat-list">${Store.allCategories().map((c, i) => {
+            const nT = s.tasks.filter((t) => t.category === c).length;
+            const nE = (s.expenses || []).filter((e) => e.category === c).length;
+            return `<div class="cat-item"><i style="--c:${catColor(c)}"></i><input data-cat="${i}" value="${esc(c)}"><small class="nowrap">${nE ? `${nE}g` : ''}${nE && nT ? '·' : ''}${nT ? `${nT}t` : (!nE ? '0' : '')}</small>
               <button class="icon-btn sm" data-a="catUp" data-i="${i}" title="Subir" ${i === 0 ? 'disabled' : ''}>${icon('chevron', 15, 'up')}</button>
               <button class="icon-btn sm" data-a="delCat" data-i="${i}" title="Eliminar">${icon('trash', 14)}</button></div>`;
           }).join('')}</div>
-          <div class="cat-new"><input class="input" id="newCat" placeholder="Nueva categoría…"><button class="btn sm" data-a="addCat">${icon('plus', 14)} Añadir</button></div>
+          <div class="cat-new"><input class="input" id="newCat" placeholder="Nueva categoría / partida…"><button class="btn sm" data-a="addCat">${icon('plus', 14)} Añadir</button></div>
         </section>
 
         <section class="card scard">

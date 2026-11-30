@@ -215,9 +215,9 @@ const Tasks = (() => {
 
   /* ---------- Render ---------- */
   function syncControls() {
-    const cats = S().categories;
+    const cats = Store.allCategories();
     if (ui.cat && !cats.includes(ui.cat)) ui.cat = '';
-    $('#tCat').innerHTML = `<option value="">Todas las categorías</option>` + cats.map((c) => `<option ${c === ui.cat ? 'selected' : ''}>${esc(c)}</option>`).join('');
+    $('#tCat').innerHTML = `<option value="">Todas las categorías</option>` + cats.map((c) => `<option value="${esc(c)}" ${c === ui.cat ? 'selected' : ''}>${esc(c)}</option>`).join('');
     $('#tPri').value = ui.pri; $('#tStatus').value = ui.status; $('#tGroup').value = ui.group; $('#tSort').value = ui.sort;
     $('#tHide').checked = ui.hideDone;
     $$('#tViewSeg button').forEach((b) => b.classList.toggle('active', b.dataset.v === ui.view));

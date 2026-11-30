@@ -16,7 +16,7 @@ const Expenses = (() => {
     'Proveedor / Concepto', 'Importe', 'Estado',
     'Nº Factura / Justificante', 'Restante',
   ];
-  const ui = { tab: 'control', q: '', cat: '', origin: '', status: '', sort: 'date_desc' };
+  const ui = { tab: 'control', q: '', cat: '', origin: '', status: '', sort: 'date_desc', showAllCats: false };
   let root, content;
   const S = () => Store.state;
   const L = () => S().loan;
@@ -87,6 +87,7 @@ const Expenses = (() => {
             <button data-tab="control">${icon('bank', 16)}<span>Control Hipoteca</span></button>
             <button data-tab="registro">${icon('receipt', 16)}<span>Registro de Gastos</span></button>
           </div>
+          <button class="btn" id="eCatsBtn" title="Crear, renombrar o gestionar partidas y categorías">${icon('tag', 16)}<span>Partidas</span></button>
           <button class="btn" id="eImport">${icon('upload', 16)}<span>Importar Excel</span></button>
           <button class="btn" id="eExport">${icon('download', 16)}<span>Exportar</span></button>
           <button class="btn primary" id="eNew">${icon('plus', 16)}<span>Nuevo gasto</span></button>
@@ -103,6 +104,7 @@ const Expenses = (() => {
       ui.tab = b.dataset.tab; render();
     });
     $('#eNew').addEventListener('click', () => openForm(null));
+    $('#eCatsBtn').addEventListener('click', () => openCategoriesModal());
     $('#eImport').addEventListener('click', openImportModal);
     $('#eExport').addEventListener('click', exportExcel);
 
@@ -171,6 +173,10 @@ const Expenses = (() => {
         ui.cat = b.dataset.val || ''; ui.origin = ''; ui.tab = 'registro'; render();
       } else if (act === 'goRegistry') {
         ui.tab = 'registro'; render();
+      } else if (act === 'manageCats') {
+        openCategoriesModal();
+      } else if (act === 'toggleAllCats') {
+        ui.showAllCats = !ui.showAllCats; render();
       }
     });
   }
@@ -236,17 +242,23 @@ const Expenses = (() => {
     const pendingBank = Math.max(0, capital - dispensed);
     const liquidity = dispensed - paidTotal;
 
-    // Distribución por partida
+    // Distribución por partida (incluye partidas importadas, partidas con gasto y partidas personalizadas recién creadas)
+    const allCats = Store.allCategories();
+    const baseSet = new Set(DEFAULT_CATS.map((x) => x.toLowerCase()));
     const byCat = new Map();
+    allCats.forEach((c) => {
+      if (ui.showAllCats || !baseSet.has(c.toLowerCase())) byCat.set(c, 0);
+    });
     list.forEach((e) => {
-      const c = e.category || 'General / Sin partida';
-      byCat.set(c, (byCat.get(c) || 0) + num(e.amount));
+      const rawC = String(e.category || '').trim() || 'General';
+      const match = allCats.find((c) => c.toLowerCase() === rawC.toLowerCase()) || rawC;
+      byCat.set(match, (byCat.get(match) || 0) + num(e.amount));
     });
     const parts = [...byCat.entries()].map(([name, amount]) => ({
       name, amount,
       pctSpent: totalSpent > 0 ? (amount / totalSpent) * 100 : 0,
       pctDisp: dispensed > 0 ? (amount / dispensed) * 100 : 0,
-    })).sort((a, b) => b.amount - a.amount);
+    })).sort((a, b) => (b.amount - a.amount) || a.name.localeCompare(b.name));
 
     return {
       loan, capital, dispensed, pendingBank, liquidity, paidTotal, totalSpent, totalDispSpent,
@@ -309,6 +321,10 @@ const Expenses = (() => {
         <section class="card lcard">
           <header class="lcard-head">
             <h3>${icon('layers', 18)} 2. Distribución de gastos por partida</h3>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <button class="btn sm ghost" data-ea="toggleAllCats">${ui.showAllCats ? 'Ocultar base a 0 €' : `Ver todas (${Store.allCategories().length})`}</button>
+              <button class="btn sm" data-ea="manageCats">${icon('plus', 14)} Nueva partida</button>
+            </div>
           </header>
           ${c.parts.length ? `<div class="exp-table-wrap">
             <table class="exp-table mini-part">
@@ -551,10 +567,11 @@ const Expenses = (() => {
   /* ---------- Pestaña 2: Registro de Gastos ---------- */
   function filtered() {
     const q = ui.q.toLowerCase().trim();
+    const catLow = ui.cat ? ui.cat.trim().toLowerCase() : '';
     const list = (S().expenses || []).filter((e) => {
-      if (ui.cat && e.category !== ui.cat) return false;
+      if (catLow && String(e.category || '').trim().toLowerCase() !== catLow) return false;
       if (ui.origin && normDisp(e.origin) !== normDisp(ui.origin)) return false;
-      if (ui.status && (e.status || '') !== ui.status) return false;
+      if (ui.status && String(e.status || '').toLowerCase() !== ui.status.toLowerCase()) return false;
       if (q && ![e.date, e.origin, e.category, e.concept, e.status, e.invoice, e.notes].some((x) => String(x || '').toLowerCase().includes(q))) return false;
       return true;
     });
@@ -568,9 +585,9 @@ const Expenses = (() => {
   function renderRegistry() {
     const all = S().expenses || [];
     const t = totals();
-    const cats = [...new Set([...S().categories, ...all.map((e) => e.category).filter(Boolean)])];
-    const origins = [...new Set([...(L().dispositions || []).map((d) => d.name), ...all.map((e) => e.origin).filter(Boolean)])];
-    const statuses = [...new Set([...STATUS.map((s) => s.id), ...all.map((e) => e.status).filter(Boolean)])];
+    const cats = Store.allCategories();
+    const origins = [...new Set([...(L().dispositions || []).map((d) => d.name), ...all.map((e) => String(e.origin || '').trim()).filter(Boolean)])];
+    const statuses = [...new Set([...STATUS.map((s) => s.id), ...all.map((e) => String(e.status || '').trim()).filter(Boolean)])];
 
     content.innerHTML = `
       <div class="exp-kpis">
@@ -581,9 +598,10 @@ const Expenses = (() => {
       </div>
       <div class="toolbar">
         <div class="search">${icon('search', 16)}<input id="eSearch" value="${esc(ui.q)}" placeholder="Buscar proveedor, concepto, factura, origen…"></div>
-        <select id="eCat" title="Categoría / Partida"><option value="">Todas las partidas</option>${cats.map((c) => `<option ${c === ui.cat ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
-        <select id="eOrigin" title="Disposición / Origen"><option value="">Todos los orígenes</option>${origins.map((o) => `<option ${normDisp(o) === normDisp(ui.origin) && ui.origin ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>
-        <select id="eStatus" title="Estado"><option value="">Todos los estados</option>${statuses.map((s) => `<option ${s === ui.status ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>
+        <select id="eCat" title="Categoría / Partida"><option value="">Todas las partidas (${cats.length})</option>${cats.map((c) => `<option value="${esc(c)}" ${c.toLowerCase() === String(ui.cat || '').toLowerCase() && ui.cat ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
+        <button class="btn sm" data-ea="manageCats" title="Crear o editar categorías / partidas">${icon('tag', 14)} Partidas</button>
+        <select id="eOrigin" title="Disposición / Origen"><option value="">Todos los orígenes</option>${origins.map((o) => `<option value="${esc(o)}" ${normDisp(o) === normDisp(ui.origin) && ui.origin ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>
+        <select id="eStatus" title="Estado"><option value="">Todos los estados</option>${statuses.map((s) => `<option value="${esc(s)}" ${s.toLowerCase() === String(ui.status || '').toLowerCase() && ui.status ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>
         <select id="eSort" title="Ordenar">
           <option value="date_desc" ${ui.sort === 'date_desc' ? 'selected' : ''}>Fecha (recientes primero)</option>
           <option value="date_asc" ${ui.sort === 'date_asc' ? 'selected' : ''}>Fecha (antiguos primero)</option>
@@ -675,19 +693,136 @@ const Expenses = (() => {
       </div>`;
   }
 
+  /* ---------- Gestor directo de Categorías / Partidas ---------- */
+  function openCategoriesModal() {
+    Modal.open({
+      title: 'Partidas y Categorías del Proyecto',
+      wide: true,
+      body: `<div class="callout" style="margin-bottom:12px">${icon('tag', 18)}
+          <div>Aquí tienes todas las <b>partidas existentes e importadas de tu Excel</b>. Puedes añadir nuevas partidas, cambiarles el nombre (se actualiza en todos sus gastos y tareas) o eliminar las que no uses.</div>
+        </div>
+        <div style="display:flex;gap:8px;margin-bottom:14px">
+          <input class="input" id="ecNewName" placeholder="Escribe el nombre de la nueva partida / categoría (ej. Piscina, Energía solar…)" style="flex:1">
+          <button type="button" class="btn primary" id="ecAddBtn">${icon('plus', 16)} Crear partida</button>
+        </div>
+        <div id="ecListHost" style="max-height:54vh;overflow-y:auto;padding-right:2px"></div>`,
+      foot: `<button class="btn primary" data-modal-close>Listo</button>`,
+      onOpen(card) {
+        const inp = $('#ecNewName', card), host = $('#ecListHost', card);
+        const drawList = () => {
+          const cats = Store.allCategories();
+          const exps = S().expenses || [];
+          const tsks = S().tasks || [];
+          host.innerHTML = `<div class="cat-list">${cats.map((c, idx) => {
+            const cExps = exps.filter((e) => String(e.category || '').trim().toLowerCase() === c.toLowerCase());
+            const sum = cExps.reduce((a, e) => a + num(e.amount, 0), 0);
+            const nTask = tsks.filter((t) => String(t.category || '').trim().toLowerCase() === c.toLowerCase()).length;
+            return `<div class="cat-item" data-cname="${esc(c)}">
+              <i style="--c:${catColor(c)}"></i>
+              <input data-ec-rename="${esc(c)}" value="${esc(c)}" title="Edita el nombre y pulsa Enter o sal del campo">
+              <small class="nowrap" style="min-width:115px;text-align:right">${cExps.length} gast. (${fmtMoney(sum)})${nTask ? ` · ${nTask} tar.` : ''}</small>
+              <button class="icon-btn sm" data-ec-up="${idx}" title="Subir" ${idx === 0 ? 'disabled' : ''}>${icon('chevron', 15, 'up')}</button>
+              <button class="icon-btn sm" data-ec-del="${esc(c)}" title="Eliminar partida">${icon('trash', 14)}</button>
+            </div>`;
+          }).join('')}</div>`;
+        };
+        drawList();
+
+        const doAdd = () => {
+          const raw = inp.value.trim();
+          if (!raw) { inp.focus(); return; }
+          const res = Store.addCategory(raw);
+          if (!res.added) {
+            toast(`La partida «<b>${esc(res.name)}</b>» ya existe`, 'warn');
+            return;
+          }
+          inp.value = '';
+          drawList();
+          render();
+          toast(`Partida «<b>${esc(res.name)}</b>» creada y disponible en Gastos y Tareas`, 'success');
+          inp.focus();
+        };
+        $('#ecAddBtn', card).addEventListener('click', doAdd);
+        inp.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); doAdd(); } });
+
+        host.addEventListener('change', (ev) => {
+          const oldName = ev.target.dataset.ecRename;
+          if (!oldName) return;
+          const nv = ev.target.value.trim();
+          if (!nv) { ev.target.value = oldName; return; }
+          const finalName = Store.renameCategory(oldName, nv);
+          if (ui.cat === oldName) ui.cat = finalName;
+          drawList();
+          render();
+          toast(`Partida actualizada a «<b>${esc(finalName)}</b>»`, 'success');
+        });
+
+        host.addEventListener('click', (ev) => {
+          const upBtn = ev.target.closest('[data-ec-up]');
+          if (upBtn) {
+            const i = +upBtn.dataset.ecUp;
+            Store.allCategories();
+            if (i > 0) {
+              const arr = S().categories;
+              [arr[i - 1], arr[i]] = [arr[i], arr[i - 1]];
+              Store.save();
+              drawList();
+              render();
+            }
+            return;
+          }
+          const delBtn = ev.target.closest('[data-ec-del]');
+          if (delBtn) {
+            const c = delBtn.dataset.ecDel;
+            const cats = Store.allCategories();
+            if (cats.length <= 1) { toast('Debe existir al menos una partida', 'warn'); return; }
+            const nExp = (S().expenses || []).filter((x) => x.category === c).length;
+            const nTsk = (S().tasks || []).filter((x) => x.category === c).length;
+            const fallback = cats.find((x) => x !== c) || 'General';
+            if ((nExp || nTsk) && !confirm(`La partida «${c}» tiene ${nExp} gasto(s) y ${nTsk} tarea(s). Se moverán a «${fallback}». ¿Continuar?`)) return;
+            Store.deleteCategory(c, fallback);
+            if (ui.cat === c) ui.cat = '';
+            drawList();
+            render();
+            toast(`Partida «${esc(c)}» eliminada`, 'info');
+          }
+        });
+      },
+    });
+  }
+
   /* ---------- Formulario de alta / edición ---------- */
   function openForm(item) {
     const isNew = !item;
-    const e = item ? clone(item) : blankExpense();
-    const origins = [...new Set([...(L().dispositions || []).map((d) => d.name), ...(S().expenses || []).map((x) => x.origin).filter(Boolean)])];
-    const cats = [...new Set([...S().categories, e.category].filter(Boolean))];
+    const e = item ? clone(item) : Object.assign(blankExpense(), { category: ui.cat || Store.allCategories()[0] || 'General' });
+    const origins = [...new Set([...(L().dispositions || []).map((d) => d.name), ...(S().expenses || []).map((x) => String(x.origin || '').trim()).filter(Boolean)])];
+    if (e.origin && !origins.includes(e.origin)) origins.push(e.origin);
+    const cats = Store.allCategories();
+    if (e.category && !cats.some((c) => c.toLowerCase() === e.category.toLowerCase())) cats.push(e.category);
+    const curCat = cats.find((c) => c.toLowerCase() === String(e.category || '').toLowerCase()) || cats[0] || 'General';
+
     Modal.open({
       title: isNew ? 'Nuevo gasto' : 'Editar gasto',
       body: `<form id="expForm" class="grid2">
         <label class="field"><span>Fecha</span><input type="date" name="date" value="${esc(e.date || localISO())}" required></label>
         <label class="field"><span>Importe (€)</span><input type="number" name="amount" step="0.01" value="${e.amount || ''}" placeholder="0,00" required></label>
-        <label class="field"><span>Disposición / Origen</span><input name="origin" list="originList" value="${esc(e.origin)}" placeholder="Ej. Disp. 1, Cuenta obra…"><datalist id="originList">${origins.map((o) => `<option value="${esc(o)}">`).join('')}</datalist></label>
-        <label class="field"><span>Categoría / Partida</span><input name="category" list="expCatList" value="${esc(e.category)}" placeholder="Ej. Albañilería"><datalist id="expCatList">${cats.map((c) => `<option value="${esc(c)}">`).join('')}</datalist></label>
+        <div class="field">
+          <span>Disposición / Origen</span>
+          <select id="expOriginSel" name="originSel">
+            <option value="" ${!e.origin ? 'selected' : ''}>— Sin disposición / Cuenta propia —</option>
+            ${origins.map((o) => `<option value="${esc(o)}" ${o === e.origin ? 'selected' : ''}>${esc(o)}</option>`).join('')}
+            <option value="__new__">+ Otro origen / cuenta…</option>
+          </select>
+          <input id="expOriginNew" placeholder="Escribe el origen (ej. Cuenta común, Efectivo…)" style="display:none;margin-top:6px">
+        </div>
+        <div class="field">
+          <span style="display:flex;justify-content:space-between;align-items:center">Categoría / Partida <button type="button" class="link-btn" id="expQuickNewCat" style="font-size:11.5px">+ Nueva partida</button></span>
+          <select id="expCatSel" name="categorySel">
+            ${cats.map((c) => `<option value="${esc(c)}" ${c === curCat ? 'selected' : ''}>${esc(c)}</option>`).join('')}
+            <option value="__new__">+ Crear nueva categoría / partida…</option>
+          </select>
+          <input id="expCatNew" placeholder="Nombre de la nueva partida (ej. Piscina, Solar…)" style="display:none;margin-top:6px">
+        </div>
         <label class="field span2"><span>Proveedor / Concepto</span><input name="concept" value="${esc(e.concept)}" placeholder="Ej. Reformas López · Certificación 1" required></label>
         <label class="field"><span>Estado</span><select name="status">${STATUS.map((s) => `<option value="${s.id}" ${s.id.toLowerCase() === String(e.status).toLowerCase() ? 'selected' : ''}>${s.id}</option>`).join('')}</select></label>
         <label class="field"><span>Nº Factura / Justificante</span><input name="invoice" value="${esc(e.invoice)}" placeholder="Ej. FAC-2026-001"></label>
@@ -697,14 +832,44 @@ const Expenses = (() => {
       foot: `<button class="btn" data-modal-close>Cancelar</button><button class="btn primary" id="expSaveBtn">${icon('check', 16)} Guardar</button>`,
       onOpen(card) {
         const form = $('#expForm', card);
+        const catSel = $('#expCatSel', card), catNew = $('#expCatNew', card);
+        const origSel = $('#expOriginSel', card), origNew = $('#expOriginNew', card);
+
+        const syncCatNew = () => {
+          const isN = catSel.value === '__new__';
+          catNew.style.display = isN ? '' : 'none';
+          catNew.required = isN;
+          if (isN) setTimeout(() => catNew.focus(), 20);
+        };
+        catSel.addEventListener('change', syncCatNew);
+        $('#expQuickNewCat', card).addEventListener('click', () => {
+          catSel.value = '__new__';
+          syncCatNew();
+        });
+        origSel.addEventListener('change', () => {
+          const isN = origSel.value === '__new__';
+          origNew.style.display = isN ? '' : 'none';
+          if (isN) setTimeout(() => origNew.focus(), 20);
+        });
+
         const save = () => {
           if (!form.reportValidity()) return;
           const fd = new FormData(form);
+          let finalCat = String(fd.get('categorySel') || '').trim();
+          if (finalCat === '__new__') {
+            const res = Store.addCategory(catNew.value);
+            finalCat = res.name || 'General';
+          } else {
+            finalCat = Store.addCategory(finalCat).name || 'General';
+          }
+          let finalOrig = String(fd.get('originSel') || '').trim();
+          if (finalOrig === '__new__') finalOrig = origNew.value.trim();
+
           const remRaw = String(fd.get('remaining') || '').trim();
           const data = {
             date: String(fd.get('date') || localISO()),
-            origin: String(fd.get('origin') || '').trim(),
-            category: String(fd.get('category') || 'General').trim() || 'General',
+            origin: finalOrig,
+            category: finalCat,
             concept: String(fd.get('concept') || '').trim(),
             amount: num(fd.get('amount'), 0),
             status: String(fd.get('status') || 'Pagado').trim(),
@@ -712,8 +877,7 @@ const Expenses = (() => {
             remaining: remRaw === '' ? null : num(remRaw, null),
             notes: String(fd.get('notes') || '').trim(),
           };
-          if (!S().categories.includes(data.category)) S().categories.push(data.category);
-          if (isNew) { S().expenses.unshift(Object.assign(blankExpense(), data)); toast('Gasto añadido', 'success'); }
+          if (isNew) { S().expenses.unshift(Object.assign(blankExpense(), data)); toast(`Gasto añadido en «<b>${esc(finalCat)}</b>»`, 'success'); }
           else { Object.assign(item, data); toast('Gasto actualizado', 'success'); }
           Store.save(); Modal.close(); render();
         };
@@ -886,11 +1050,14 @@ const Expenses = (() => {
           if (!parsed.length) return;
           const mode = card.querySelector('input[name="impMode"]:checked').value;
           if (mode === 'replace' && S().expenses.length && !confirm(`Se reemplazarán los ${S().expenses.length} gastos actuales por los ${parsed.length} importados. ¿Continuar?`)) return;
-          parsed.forEach((x) => { if (x.category && !S().categories.includes(x.category)) S().categories.push(x.category); });
+          parsed.forEach((x) => {
+            const res = Store.addCategory(x.category || 'General');
+            x.category = res.name || 'General';
+          });
           if (mode === 'replace') S().expenses = parsed;
           else S().expenses = [...parsed, ...S().expenses];
           Store.save(); Modal.close(); render();
-          toast(`Importados ${parsed.length} gastos correctamente`, 'success');
+          toast(`Importados ${parsed.length} gastos y registradas todas sus partidas`, 'success');
         });
       },
     });
