@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796072480476,
+  "updatedAt": 1796072491388,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -122,7 +122,7 @@
       "id": "mx3qnlszc63187",
       "date": "2026-11-30",
       "origin": "Disp. 3",
-      "category": "Climatización",
+      "category": "Patio",
       "concept": "Mallazo 5 láminas 3x1,50 15x15 5mm",
       "amount": 86.7,
       "status": "Pagado",
