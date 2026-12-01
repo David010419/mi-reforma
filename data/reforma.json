@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796167206188,
+  "updatedAt": 1796167209335,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -3012,20 +3012,6 @@
           "y1": 180,
           "x2": 265,
           "y2": 110,
-          "width": 26,
-          "height": 242,
-          "note": ""
-        },
-        {
-          "id": "mx5bku33n0h14z",
-          "type": "duct",
-          "kind": "impulsion",
-          "route": "techo",
-          "installVis": "empotrado",
-          "x1": 265,
-          "y1": 110,
-          "x2": 265,
-          "y2": 130,
           "width": 26,
           "height": 242,
           "note": ""
