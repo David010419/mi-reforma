@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796084416881,
+  "updatedAt": 1796084426459,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -48,7 +48,7 @@
   "tasks": [
     {
       "id": "mx3yadg4kqdmlj",
-      "title": "Nueva tarea",
+      "title": "Cuadro electrico",
       "desc": "",
       "status": "pendiente",
       "priority": "media",
@@ -64,7 +64,7 @@
       "comments": [],
       "links": [],
       "created": 1796084416660,
-      "updated": 1796084416660
+      "updated": 1796084426238
     },
     {
       "id": "mx3y9yf3x3b3ya",
