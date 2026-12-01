@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796084378571,
+  "updatedAt": 1796084392809,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -48,7 +48,7 @@
   "tasks": [
     {
       "id": "mx3y9jvyqu0pbb",
-      "title": "Nueva tarea",
+      "title": "Fontanería garaje",
       "desc": "",
       "status": "pendiente",
       "priority": "media",
@@ -64,7 +64,7 @@
       "comments": [],
       "links": [],
       "created": 1796084378350,
-      "updated": 1796084378350
+      "updated": 1796084392588
     },
     {
       "id": "mx3y8ka2o0yu2t",
