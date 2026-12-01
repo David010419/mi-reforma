@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796084318045,
+  "updatedAt": 1796084325775,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -116,12 +116,17 @@
           "id": "mx3y896o4y4klj",
           "text": "Presupuesto Paco",
           "done": false
+        },
+        {
+          "id": "mx3y8f5fos8pd6",
+          "text": "Comprar puerta seccional",
+          "done": false
         }
       ],
       "comments": [],
       "links": [],
       "created": 1795735093986,
-      "updated": 1796084317824
+      "updated": 1796084325555
     }
   ],
   "expenses": [
