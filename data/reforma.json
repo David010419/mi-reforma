@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796084248245,
+  "updatedAt": 1796084300133,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -103,7 +103,7 @@
       "desc": "",
       "status": "pendiente",
       "priority": "media",
-      "category": "General",
+      "category": "Garaje",
       "zone": "Garaje",
       "start": "",
       "due": "",
@@ -115,7 +115,7 @@
       "comments": [],
       "links": [],
       "created": 1795735093986,
-      "updated": 1795735240675
+      "updated": 1796084299912
     }
   ],
   "expenses": [
