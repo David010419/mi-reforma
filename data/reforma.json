@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796084460289,
+  "updatedAt": 1796084468767,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -46,6 +46,26 @@
   ],
   "categoryBudgets": {},
   "tasks": [
+    {
+      "id": "mx3ybhhe9y2dj8",
+      "title": "Nueva tarea",
+      "desc": "",
+      "status": "pendiente",
+      "priority": "media",
+      "category": "Garaje",
+      "zone": "",
+      "start": "",
+      "due": "",
+      "costEst": 0,
+      "costReal": 0,
+      "provider": "",
+      "tags": [],
+      "subtasks": [],
+      "comments": [],
+      "links": [],
+      "created": 1796084468546,
+      "updated": 1796084468546
+    },
     {
       "id": "mx3yb4lv9ndk0z",
       "title": "Alisar y pintar paredes",
