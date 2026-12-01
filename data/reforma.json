@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796084325775,
+  "updatedAt": 1796084332423,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -46,6 +46,26 @@
   ],
   "categoryBudgets": {},
   "tasks": [
+    {
+      "id": "mx3y8ka2o0yu2t",
+      "title": "Nueva tarea",
+      "desc": "",
+      "status": "pendiente",
+      "priority": "media",
+      "category": "General",
+      "zone": "",
+      "start": "",
+      "due": "",
+      "costEst": 0,
+      "costReal": 0,
+      "provider": "",
+      "tags": [],
+      "subtasks": [],
+      "comments": [],
+      "links": [],
+      "created": 1796084332202,
+      "updated": 1796084332202
+    },
     {
       "id": "mwy6d5sijyar2f",
       "title": "Baño garaje ",
