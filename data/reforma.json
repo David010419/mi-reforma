@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796084430318,
+  "updatedAt": 1796084433797,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -46,6 +46,26 @@
   ],
   "categoryBudgets": {},
   "tasks": [
+    {
+      "id": "mx3yaqi03ohhqh",
+      "title": "Nueva tarea",
+      "desc": "",
+      "status": "pendiente",
+      "priority": "media",
+      "category": "Garaje",
+      "zone": "",
+      "start": "",
+      "due": "",
+      "costEst": 0,
+      "costReal": 0,
+      "provider": "",
+      "tags": [],
+      "subtasks": [],
+      "comments": [],
+      "links": [],
+      "created": 1796084433576,
+      "updated": 1796084433576
+    },
     {
       "id": "mx3yantdmr8dut",
       "title": "Nueva tarea",
