@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796084433797,
+  "updatedAt": 1796084441029,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -48,7 +48,7 @@
   "tasks": [
     {
       "id": "mx3yaqi03ohhqh",
-      "title": "Nueva tarea",
+      "title": "Puntos de luz",
       "desc": "",
       "status": "pendiente",
       "priority": "media",
@@ -64,7 +64,7 @@
       "comments": [],
       "links": [],
       "created": 1796084433576,
-      "updated": 1796084433576
+      "updated": 1796084440808
     },
     {
       "id": "mx3yantdmr8dut",
