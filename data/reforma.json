@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796084300133,
+  "updatedAt": 1796084318045,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -111,11 +111,17 @@
       "costReal": 0,
       "provider": "",
       "tags": [],
-      "subtasks": [],
+      "subtasks": [
+        {
+          "id": "mx3y896o4y4klj",
+          "text": "Presupuesto Paco",
+          "done": false
+        }
+      ],
       "comments": [],
       "links": [],
       "created": 1795735093986,
-      "updated": 1796084299912
+      "updated": 1796084317824
     }
   ],
   "expenses": [
