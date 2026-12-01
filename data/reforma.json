@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796084447182,
+  "updatedAt": 1796084452079,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -46,6 +46,26 @@
   ],
   "categoryBudgets": {},
   "tasks": [
+    {
+      "id": "mx3yb4lv9ndk0z",
+      "title": "Nueva tarea",
+      "desc": "",
+      "status": "pendiente",
+      "priority": "media",
+      "category": "Garaje",
+      "zone": "",
+      "start": "",
+      "due": "",
+      "costEst": 0,
+      "costReal": 0,
+      "provider": "",
+      "tags": [],
+      "subtasks": [],
+      "comments": [],
+      "links": [],
+      "created": 1796084451859,
+      "updated": 1796084451859
+    },
     {
       "id": "mx3yaqi03ohhqh",
       "title": "Puntos de luz, enchufes y lámparas garaje",
