@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796084340804,
+  "updatedAt": 1796084343140,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -48,7 +48,7 @@
   "tasks": [
     {
       "id": "mx3y8ka2o0yu2t",
-      "title": "Pla",
+      "title": "Planta Baja",
       "desc": "",
       "status": "pendiente",
       "priority": "media",
@@ -64,7 +64,7 @@
       "comments": [],
       "links": [],
       "created": 1796084332202,
-      "updated": 1796084340960
+      "updated": 1796084342920
     },
     {
       "id": "mwy6d5sijyar2f",
