@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796084409748,
+  "updatedAt": 1796084411671,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -48,7 +48,7 @@
   "tasks": [
     {
       "id": "mx3y9yf3x3b3ya",
-      "title": "Marmol escaleras ",
+      "title": "Marmol escaleras garaje",
       "desc": "",
       "status": "pendiente",
       "priority": "media",
@@ -64,7 +64,7 @@
       "comments": [],
       "links": [],
       "created": 1796084397183,
-      "updated": 1796084409527
+      "updated": 1796084411450
     },
     {
       "id": "mx3y9jvyqu0pbb",
