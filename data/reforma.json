@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796084468767,
+  "updatedAt": 1796084478527,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -48,7 +48,7 @@
   "tasks": [
     {
       "id": "mx3ybhhe9y2dj8",
-      "title": "Nueva tarea",
+      "title": "Aislar bajantes",
       "desc": "",
       "status": "pendiente",
       "priority": "media",
@@ -64,7 +64,7 @@
       "comments": [],
       "links": [],
       "created": 1796084468546,
-      "updated": 1796084468546
+      "updated": 1796084478306
     },
     {
       "id": "mx3yb4lv9ndk0z",
