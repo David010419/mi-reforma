@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796084411671,
+  "updatedAt": 1796084416881,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -46,6 +46,26 @@
   ],
   "categoryBudgets": {},
   "tasks": [
+    {
+      "id": "mx3yadg4kqdmlj",
+      "title": "Nueva tarea",
+      "desc": "",
+      "status": "pendiente",
+      "priority": "media",
+      "category": "Garaje",
+      "zone": "",
+      "start": "",
+      "due": "",
+      "costEst": 0,
+      "costReal": 0,
+      "provider": "",
+      "tags": [],
+      "subtasks": [],
+      "comments": [],
+      "links": [],
+      "created": 1796084416660,
+      "updated": 1796084416660
+    },
     {
       "id": "mx3y9yf3x3b3ya",
       "title": "Marmol escaleras garaje",
