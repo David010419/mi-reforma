@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796084454707,
+  "updatedAt": 1796084460289,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -48,7 +48,7 @@
   "tasks": [
     {
       "id": "mx3yb4lv9ndk0z",
-      "title": "Ali",
+      "title": "Alisar y pintar paredes",
       "desc": "",
       "status": "pendiente",
       "priority": "media",
@@ -64,7 +64,7 @@
       "comments": [],
       "links": [],
       "created": 1796084451859,
-      "updated": 1796084456464
+      "updated": 1796084460068
     },
     {
       "id": "mx3yaqi03ohhqh",
