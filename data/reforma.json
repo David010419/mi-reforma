@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796167690745,
+  "updatedAt": 1796167695123,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -3009,7 +3009,7 @@
           "route": "techo",
           "installVis": "empotrado",
           "x1": 150,
-          "y1": 10,
+          "y1": -25,
           "x2": 150,
           "y2": 85.2,
           "width": 26,
@@ -3048,7 +3048,7 @@
           "type": "sym",
           "kind": "rejImp",
           "x": 150,
-          "y": 10,
+          "y": -25,
           "angle": 0,
           "height": 240,
           "mechColor": "blanco",
