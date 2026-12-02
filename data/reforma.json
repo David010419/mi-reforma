@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796242129726,
+  "updatedAt": 1796242132576,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -48,6 +48,26 @@
   ],
   "categoryBudgets": {},
   "tasks": [
+    {
+      "id": "mx6k6rnjgrs16o",
+      "title": "Aire a",
+      "desc": "",
+      "status": "pendiente",
+      "priority": "media",
+      "category": "Salón",
+      "zone": "",
+      "start": "",
+      "due": "",
+      "costEst": 0,
+      "costReal": 0,
+      "provider": "",
+      "tags": [],
+      "subtasks": [],
+      "comments": [],
+      "links": [],
+      "created": 1796242132351,
+      "updated": 1796242134336
+    },
     {
       "id": "mx6k57256ogadh",
       "title": "Techos y foseado",
