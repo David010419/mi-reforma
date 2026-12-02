@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796242100358,
+  "updatedAt": 1796242103174,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -154,7 +154,7 @@
       "desc": "",
       "status": "pendiente",
       "priority": "media",
-      "category": "Planta Baja",
+      "category": "Salón",
       "zone": "",
       "start": "",
       "due": "",
@@ -166,7 +166,7 @@
       "comments": [],
       "links": [],
       "created": 1796242000136,
-      "updated": 1796242005572
+      "updated": 1796242102951
     },
     {
       "id": "mx6k31cc12qvf8",
