@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796242000357,
+  "updatedAt": 1796242005803,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -48,7 +48,7 @@
   "categoryBudgets": {},
   "tasks": [
     {
-      "id": "mx6k3xmw6u2ud2",
+      "id": "mx6k438vzucu8v",
       "title": "Nueva tarea",
       "desc": "",
       "status": "pendiente",
@@ -64,8 +64,28 @@
       "subtasks": [],
       "comments": [],
       "links": [],
+      "created": 1796242007407,
+      "updated": 1796242007407
+    },
+    {
+      "id": "mx6k3xmw6u2ud2",
+      "title": "Alisado Paredes",
+      "desc": "",
+      "status": "pendiente",
+      "priority": "media",
+      "category": "Planta Baja",
+      "zone": "",
+      "start": "",
+      "due": "",
+      "costEst": 0,
+      "costReal": 0,
+      "provider": "",
+      "tags": [],
+      "subtasks": [],
+      "comments": [],
+      "links": [],
       "created": 1796242000136,
-      "updated": 1796242000136
+      "updated": 1796242005572
     },
     {
       "id": "mx6k31cc12qvf8",
