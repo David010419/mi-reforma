@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796242035479,
+  "updatedAt": 1796242039080,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -49,7 +49,7 @@
   "tasks": [
     {
       "id": "mx6k4oqfxrcx76",
-      "title": "Cambia",
+      "title": "Cambiar puerta de ",
       "desc": "",
       "status": "pendiente",
       "priority": "media",
@@ -65,7 +65,7 @@
       "comments": [],
       "links": [],
       "created": 1796242035255,
-      "updated": 1796242037304
+      "updated": 1796242038853
     },
     {
       "id": "mx6k4e0h9qdygg",
