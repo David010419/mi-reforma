@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796241995257,
+  "updatedAt": 1796242000357,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -47,6 +47,26 @@
   ],
   "categoryBudgets": {},
   "tasks": [
+    {
+      "id": "mx6k3xmw6u2ud2",
+      "title": "Nueva tarea",
+      "desc": "",
+      "status": "pendiente",
+      "priority": "media",
+      "category": "Planta Baja",
+      "zone": "",
+      "start": "",
+      "due": "",
+      "costEst": 0,
+      "costReal": 0,
+      "provider": "",
+      "tags": [],
+      "subtasks": [],
+      "comments": [],
+      "links": [],
+      "created": 1796242000136,
+      "updated": 1796242000136
+    },
     {
       "id": "mx6k31cc12qvf8",
       "title": "Terminar Armario Entrada",
