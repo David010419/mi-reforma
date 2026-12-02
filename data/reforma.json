@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796242048950,
+  "updatedAt": 1796242051833,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -53,7 +53,7 @@
       "desc": "",
       "status": "pendiente",
       "priority": "media",
-      "category": "General",
+      "category": "Cocina",
       "zone": "",
       "start": "",
       "due": "",
@@ -65,7 +65,7 @@
       "comments": [],
       "links": [],
       "created": 1796242048730,
-      "updated": 1796242048730
+      "updated": 1796242051609
     },
     {
       "id": "mx6k4oqfxrcx76",
