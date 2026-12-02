@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796167867610,
+  "updatedAt": 1796241903487,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -290,6 +290,23 @@
     }
   ],
   "expenses": [
+    {
+      "id": "mx6k1197gll2lc",
+      "date": "2026-12-02",
+      "origin": "Disp. 3",
+      "category": "Patio",
+      "concept": "25 Sacos Plaché",
+      "amount": 19.5,
+      "totalAgreed": null,
+      "status": "Pagado",
+      "invoice": "",
+      "remaining": null,
+      "attachment": "",
+      "attachmentName": "",
+      "attachmentMime": "",
+      "notes": "",
+      "created": 1796241864859
+    },
     {
       "id": "mx3qnlszc63187",
       "date": "2026-11-30",
