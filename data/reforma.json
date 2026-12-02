@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796242023937,
+  "updatedAt": 1796242032818,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -49,7 +49,7 @@
   "tasks": [
     {
       "id": "mx6k4e0h9qdygg",
-      "title": "Rozas Puntos de luz e",
+      "title": "Rozas Puntos de luz y enchufes",
       "desc": "",
       "status": "pendiente",
       "priority": "media",
@@ -65,7 +65,7 @@
       "comments": [],
       "links": [],
       "created": 1796242021361,
-      "updated": 1796242025725
+      "updated": 1796242032597
     },
     {
       "id": "mx6k438vzucu8v",
