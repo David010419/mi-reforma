@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796242142788,
+  "updatedAt": 1796242152665,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -50,7 +50,7 @@
   "tasks": [
     {
       "id": "mx6k6zjco2y9c1",
-      "title": "Nueva tarea",
+      "title": "",
       "desc": "",
       "status": "pendiente",
       "priority": "media",
@@ -66,7 +66,7 @@
       "comments": [],
       "links": [],
       "created": 1796242142568,
-      "updated": 1796242142568
+      "updated": 1796242152437
     },
     {
       "id": "mx6k6rnjgrs16o",
