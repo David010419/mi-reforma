@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796242059225,
+  "updatedAt": 1796242079279,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -43,7 +43,8 @@
     "Partida Genérica 9",
     "Iluminación",
     "Muebles Baño",
-    "Planta Baja"
+    "Planta Baja",
+    "Salón"
   ],
   "categoryBudgets": {},
   "tasks": [
@@ -53,7 +54,7 @@
       "desc": "",
       "status": "pendiente",
       "priority": "media",
-      "category": "General",
+      "category": "Salón",
       "zone": "",
       "start": "",
       "due": "",
@@ -65,7 +66,7 @@
       "comments": [],
       "links": [],
       "created": 1796242059005,
-      "updated": 1796242059005
+      "updated": 1796242079055
     },
     {
       "id": "mx6k4z4qjolnnq",
