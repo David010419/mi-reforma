@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796242152665,
+  "updatedAt": 1796242173025,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -182,11 +182,17 @@
       "costReal": 0,
       "provider": "",
       "tags": [],
-      "subtasks": [],
+      "subtasks": [
+        {
+          "id": "mx6k7mv55wvstm",
+          "text": "Roza punto luz para persiana",
+          "done": false
+        }
+      ],
       "comments": [],
       "links": [],
       "created": 1796242007407,
-      "updated": 1796242100137
+      "updated": 1796242172801
     },
     {
       "id": "mx6k3xmw6u2ud2",
