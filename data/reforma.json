@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796242173025,
+  "updatedAt": 1796242212876,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -90,7 +90,7 @@
     },
     {
       "id": "mx6k57256ogadh",
-      "title": "Techos y foseado",
+      "title": "Techos y foseado led",
       "desc": "",
       "status": "pendiente",
       "priority": "media",
@@ -106,7 +106,7 @@
       "comments": [],
       "links": [],
       "created": 1796242059005,
-      "updated": 1796242129501
+      "updated": 1796242212651
     },
     {
       "id": "mx6k4z4qjolnnq",
