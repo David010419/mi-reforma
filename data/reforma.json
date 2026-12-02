@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796242032818,
+  "updatedAt": 1796242035479,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -47,6 +47,26 @@
   ],
   "categoryBudgets": {},
   "tasks": [
+    {
+      "id": "mx6k4oqfxrcx76",
+      "title": "Cambia",
+      "desc": "",
+      "status": "pendiente",
+      "priority": "media",
+      "category": "Planta Baja",
+      "zone": "",
+      "start": "",
+      "due": "",
+      "costEst": 0,
+      "costReal": 0,
+      "provider": "",
+      "tags": [],
+      "subtasks": [],
+      "comments": [],
+      "links": [],
+      "created": 1796242035255,
+      "updated": 1796242037304
+    },
     {
       "id": "mx6k4e0h9qdygg",
       "title": "Rozas Puntos de luz y enchufes",
