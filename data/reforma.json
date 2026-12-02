@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796242136212,
+  "updatedAt": 1796242142788,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -48,6 +48,26 @@
   ],
   "categoryBudgets": {},
   "tasks": [
+    {
+      "id": "mx6k6zjco2y9c1",
+      "title": "Nueva tarea",
+      "desc": "",
+      "status": "pendiente",
+      "priority": "media",
+      "category": "Salón",
+      "zone": "",
+      "start": "",
+      "due": "",
+      "costEst": 0,
+      "costReal": 0,
+      "provider": "",
+      "tags": [],
+      "subtasks": [],
+      "comments": [],
+      "links": [],
+      "created": 1796242142568,
+      "updated": 1796242142568
+    },
     {
       "id": "mx6k6rnjgrs16o",
       "title": "Aire acondicionado",
