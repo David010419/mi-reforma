@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796242007627,
+  "updatedAt": 1796242018621,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -49,7 +49,7 @@
   "tasks": [
     {
       "id": "mx6k438vzucu8v",
-      "title": "Nueva tarea",
+      "title": "Cambiar Ventana",
       "desc": "",
       "status": "pendiente",
       "priority": "media",
@@ -65,7 +65,7 @@
       "comments": [],
       "links": [],
       "created": 1796242007407,
-      "updated": 1796242007407
+      "updated": 1796242018399
     },
     {
       "id": "mx6k3xmw6u2ud2",
