@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796242106405,
+  "updatedAt": 1796242122485,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -90,7 +90,7 @@
     },
     {
       "id": "mx6k4oqfxrcx76",
-      "title": "Cambiar puerta de Salón",
+      "title": "Cambiar puerta entrada",
       "desc": "",
       "status": "pendiente",
       "priority": "media",
@@ -106,7 +106,7 @@
       "comments": [],
       "links": [],
       "created": 1796242035255,
-      "updated": 1796242091914
+      "updated": 1796242122263
     },
     {
       "id": "mx6k4e0h9qdygg",
