@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796423231567,
+  "updatedAt": 1796423310582,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -458,6 +458,23 @@
     }
   ],
   "expenses": [
+    {
+      "id": "mx9k0e2zzxz9ec",
+      "date": "2026-12-03",
+      "origin": "Disp. 3",
+      "category": "Patio",
+      "concept": "7 Sacas Planché 1000KG y 50 Sacos Cemento",
+      "amount": 449,
+      "totalAgreed": null,
+      "status": "Pagado",
+      "invoice": "",
+      "remaining": null,
+      "attachment": "",
+      "attachmentName": "",
+      "attachmentMime": "",
+      "notes": "",
+      "created": 1796423233355
+    },
     {
       "id": "mx9jzjrf806w5n",
       "date": "2026-12-03",
