@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796423310582,
+  "updatedAt": 1796423318606,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -1628,13 +1628,6 @@
         "date": "2026-10-22",
         "milestone": "Tercera Disposición ",
         "amount": 26000
-      },
-      {
-        "id": "mwxz1mjsqrz5au",
-        "name": "Disp. 4",
-        "date": "",
-        "milestone": "",
-        "amount": 37000
       },
       {
         "id": "mwxz1mjstx4b5z",
