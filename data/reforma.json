@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796491956978,
+  "updatedAt": 1796491961481,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -4341,7 +4341,7 @@
           "kind": "moduloCocina",
           "name": "Módulo cocina a medida",
           "w": 72.5,
-          "h": 35,
+          "h": 60,
           "h3d": 55,
           "z0": 158,
           "x": -16.1,
