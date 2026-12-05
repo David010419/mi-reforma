@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796491455313,
+  "updatedAt": 1796491460533,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -4262,10 +4262,10 @@
           "kind": "peninsula",
           "name": "Península / barra",
           "w": 127,
-          "h": 64,
+          "h": 59,
           "h3d": 0,
           "z0": 0,
-          "x": 219.7,
+          "x": 221.2,
           "y": -163.4,
           "angle": 90,
           "frontColor": "",
