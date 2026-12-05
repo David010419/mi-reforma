@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796488522332,
+  "updatedAt": 1796488535408,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -3675,7 +3675,7 @@
             }
           ],
           "plinth": 10,
-          "handleType": "gola"
+          "handleType": "unero"
         }
       ],
       "bgImage": null
