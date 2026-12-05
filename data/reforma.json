@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796500999096,
+  "updatedAt": 1796501005559,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -4909,7 +4909,7 @@
           "type": "furn",
           "kind": "despensa",
           "name": "Columna despensa",
-          "w": 60,
+          "w": 80,
           "h": 60,
           "h3d": 215,
           "x": -35,
