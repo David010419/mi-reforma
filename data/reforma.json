@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796492064918,
+  "updatedAt": 1796492070949,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -4374,7 +4374,36 @@
           "h3d": 25,
           "z0": 205,
           "x": -35,
-          "y": -305,
+          "y": -290,
+          "angle": 270,
+          "frontColor": "#f1ede6",
+          "note": "",
+          "sections": [
+            {
+              "id": "mxamtze6myr9dk",
+              "kind": "puerta2",
+              "h": 50,
+              "anim": true,
+              "cutlery": true
+            }
+          ],
+          "plinth": 0,
+          "handleType": "unero",
+          "texture": "liso",
+          "locked": false,
+          "z0Manual": true
+        },
+        {
+          "id": "mxaoztc7gikxxp",
+          "type": "furn",
+          "kind": "moduloCocina",
+          "name": "Módulo cocina a medida",
+          "w": 72.5,
+          "h": 60,
+          "h3d": 25,
+          "z0": 205,
+          "x": -28.3,
+          "y": -389.2,
           "angle": 270,
           "frontColor": "#f1ede6",
           "note": "",
