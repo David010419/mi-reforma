@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796488487988,
+  "updatedAt": 1796488501853,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -3659,13 +3659,6 @@
           "frontColor": "#f1ede6",
           "note": "",
           "sections": [
-            {
-              "id": "mxamtze650wm19",
-              "kind": "cacerolero",
-              "h": 35,
-              "anim": true,
-              "cutlery": false
-            },
             {
               "id": "mxamtze6sgdtkn",
               "kind": "cacerolero",
