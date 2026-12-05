@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796504486342,
+  "updatedAt": 1796504499826,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -5849,7 +5849,7 @@
         {
           "id": "mxawdcdmbtq14n",
           "type": "room",
-          "name": "Habitación 7",
+          "name": "Pasillo",
           "points": [
             [
               -71.6,
