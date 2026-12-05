@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796503539152,
+  "updatedAt": 1796503548857,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -5480,6 +5480,37 @@
           "angle": 270,
           "frontColor": "",
           "note": ""
+        },
+        {
+          "id": "mxavttqwy2facl",
+          "type": "furn",
+          "kind": "muebleBano",
+          "name": "Mueble baño lavabo",
+          "w": 90,
+          "h": 48,
+          "h3d": 82,
+          "z0": 0,
+          "x": 427.4,
+          "y": 116.9,
+          "angle": 0,
+          "frontColor": "#e7dfd5",
+          "note": "",
+          "sections": [
+            {
+              "id": "mxavttqwuc0xkj",
+              "kind": "cajon",
+              "h": 40,
+              "anim": true
+            },
+            {
+              "id": "mxavttqwn6fver",
+              "kind": "cajon",
+              "h": 40,
+              "anim": true
+            }
+          ],
+          "plinth": 0,
+          "handleType": "unero"
         }
       ],
       "bgImage": null
