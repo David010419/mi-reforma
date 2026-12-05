@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796503510625,
+  "updatedAt": 1796503515580,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -5439,7 +5439,7 @@
           "id": "mxavs8uxajvm0n",
           "type": "door",
           "wallId": "mxavm9sk285xbh",
-          "t": 0.5135957091041679,
+          "t": 0.5315143963611655,
           "width": 80,
           "height": 210,
           "kind": "abatible",
@@ -5460,8 +5460,8 @@
           "h": 80,
           "h3d": 0,
           "z0": 0,
-          "x": 383.7,
-          "y": 198.6,
+          "x": 393.9,
+          "y": 199.7,
           "angle": 0,
           "frontColor": "",
           "note": ""
