@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796487785059,
+  "updatedAt": 1796487794667,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -3608,7 +3608,8 @@
           "gangs": 1,
           "socketType": "schuko",
           "show3dWall": true,
-          "note": ""
+          "note": "",
+          "mechCustomHex": ""
         },
         {
           "id": "mxameaz2k4ph9p",
