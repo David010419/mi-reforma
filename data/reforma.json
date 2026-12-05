@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796502124262,
+  "updatedAt": 1796502160842,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -5062,9 +5062,9 @@
         {
           "id": "mxauw8d02ve5r7",
           "type": "wall",
-          "x1": 492.8,
+          "x1": 501.3,
           "y1": -563.7,
-          "x2": 492.8,
+          "x2": 501.3,
           "y2": -188.2,
           "thick": 15,
           "status": "existente",
