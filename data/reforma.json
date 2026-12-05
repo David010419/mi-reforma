@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796488783166,
+  "updatedAt": 1796488787430,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -3694,7 +3694,7 @@
             {
               "id": "s1",
               "kind": "hueco",
-              "h": 51,
+              "h": 56,
               "anim": true,
               "cutlery": false
             },
