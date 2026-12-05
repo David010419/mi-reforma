@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796500580208,
+  "updatedAt": 1796500609776,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -4589,6 +4589,45 @@
           "height": 110,
           "mechColor": "blanco",
           "mechMode": "tecla1",
+          "gangs": 1,
+          "show3dWall": true,
+          "note": ""
+        },
+        {
+          "id": "mxau2s8eg3qs8h",
+          "type": "sym",
+          "kind": "luz",
+          "x": 156.2,
+          "y": -206.7,
+          "angle": 0,
+          "height": 260,
+          "mechColor": "blanco",
+          "gangs": 1,
+          "show3dWall": true,
+          "note": ""
+        },
+        {
+          "id": "mxau2t07hz13f1",
+          "type": "sym",
+          "kind": "luz",
+          "x": 155.6,
+          "y": -164.6,
+          "angle": 0,
+          "height": 260,
+          "mechColor": "blanco",
+          "gangs": 1,
+          "show3dWall": true,
+          "note": ""
+        },
+        {
+          "id": "mxau2tx40m3y3s",
+          "type": "sym",
+          "kind": "luz",
+          "x": 156.2,
+          "y": -125.4,
+          "angle": 0,
+          "height": 260,
+          "mechColor": "blanco",
           "gangs": 1,
           "show3dWall": true,
           "note": ""
