@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796489772367,
+  "updatedAt": 1796489774044,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -3945,7 +3945,7 @@
               "cutlery": true
             }
           ],
-          "plinth": 8,
+          "plinth": 1,
           "handleType": "unero",
           "texture": "liso",
           "locked": false
