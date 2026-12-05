@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796500930422,
+  "updatedAt": 1796500963846,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -4828,7 +4828,7 @@
           "x": -39.4,
           "y": -1014.5,
           "angle": 90,
-          "height": 30,
+          "height": 130,
           "mechColor": "blanco",
           "gangs": 2,
           "socketType": "schuko",
