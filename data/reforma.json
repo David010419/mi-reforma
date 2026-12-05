@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796504383799,
+  "updatedAt": 1796504388941,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -5807,6 +5807,10 @@
             [
               195.3,
               738.1
+            ],
+            [
+              195.3,
+              521.2
             ],
             [
               133,
