@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796491680488,
+  "updatedAt": 1796491685434,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -4214,7 +4214,7 @@
           "w": 90,
           "h": 60,
           "h3d": 90,
-          "z0": 0,
+          "z0": 8,
           "x": 149.7,
           "y": -294.9,
           "angle": 90,
@@ -4239,7 +4239,8 @@
           "plinth": 10,
           "handleType": "unero",
           "texture": "liso",
-          "locked": false
+          "locked": false,
+          "z0Manual": true
         },
         {
           "id": "mxaokyvl533zig",
