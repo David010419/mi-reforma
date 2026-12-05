@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796487357231,
+  "updatedAt": 1796487435309,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -3537,6 +3537,21 @@
           ],
           "plinth": 0,
           "handleType": "unero"
+        },
+        {
+          "id": "mxam8gg3uan8uw",
+          "type": "furn",
+          "kind": "espejoLed",
+          "name": "Espejo baño LED",
+          "w": 90,
+          "h": 5,
+          "h3d": 80,
+          "z0": 120,
+          "x": 436.8,
+          "y": 40,
+          "angle": 0,
+          "frontColor": "",
+          "note": ""
         }
       ],
       "bgImage": null
