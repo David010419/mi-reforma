@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796504293790,
+  "updatedAt": 1796504299250,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -5639,11 +5639,11 @@
           "type": "furn",
           "kind": "armario",
           "name": "Armario puertas abatibles",
-          "w": 134,
+          "w": 138,
           "h": 58,
           "h3d": 235,
           "z0": 0,
-          "x": 104.9,
+          "x": 101.8,
           "y": 112,
           "angle": 0,
           "frontColor": "#f8fafc",
