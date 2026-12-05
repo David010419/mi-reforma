@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796501630148,
+  "updatedAt": 1796501697652,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -4964,7 +4964,21 @@
       "name": "Planta Alta",
       "scope": "interior",
       "level": "Planta 1",
-      "elements": [],
+      "elements": [
+        {
+          "id": "mxauq5cokqbqy0",
+          "type": "wall",
+          "x1": -71.3,
+          "y1": 445.1,
+          "x2": -71.3,
+          "y2": -95.2,
+          "thick": 15,
+          "status": "existente",
+          "height": 250,
+          "freeAngle": false,
+          "note": ""
+        }
+      ],
       "bgImage": null
     },
     {
@@ -4976,5 +4990,5 @@
       "bgImage": null
     }
   ],
-  "activePlan": "mwxz5yhe8xdri6"
+  "activePlan": "mwxz6a4ifut0hq"
 }
