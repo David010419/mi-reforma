@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796489469762,
+  "updatedAt": 1796489472397,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -3830,17 +3830,6 @@
           "handleType": "unero",
           "texture": "liso",
           "locked": false
-        },
-        {
-          "id": "mxanepvsuy2cso",
-          "type": "furn",
-          "kind": "fregadero",
-          "name": "Fregadero",
-          "w": 70,
-          "h": 60,
-          "x": -35,
-          "y": -328.6,
-          "angle": 270
         }
       ],
       "bgImage": null
