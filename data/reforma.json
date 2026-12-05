@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796500842906,
+  "updatedAt": 1796500848504,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -4874,6 +4874,21 @@
           "z0": 0,
           "x": -35,
           "y": -758.6,
+          "angle": 0,
+          "frontColor": "",
+          "note": ""
+        },
+        {
+          "id": "mxau7y4y0zv65g",
+          "type": "furn",
+          "kind": "secadora",
+          "name": "Secadora",
+          "w": 60,
+          "h": 60,
+          "h3d": 0,
+          "z0": 0,
+          "x": -35,
+          "y": -819.2,
           "angle": 0,
           "frontColor": "",
           "note": ""
