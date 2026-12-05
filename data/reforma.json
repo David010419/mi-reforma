@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796491619939,
+  "updatedAt": 1796491621183,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -4281,12 +4281,12 @@
           "type": "furn",
           "kind": "encimera",
           "name": "Encimera",
-          "w": 242,
+          "w": 257,
           "h": 70,
           "h3d": 0,
           "z0": 0,
           "x": 154.7,
-          "y": -379.9,
+          "y": -371.4,
           "angle": 90,
           "frontColor": "",
           "note": ""
