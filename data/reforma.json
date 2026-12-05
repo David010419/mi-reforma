@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796487523891,
+  "updatedAt": 1796487581598,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -3550,6 +3550,21 @@
           "x": 479.3,
           "y": 51.1,
           "angle": 90,
+          "frontColor": "",
+          "note": ""
+        },
+        {
+          "id": "mxamblbp2gjaco",
+          "type": "furn",
+          "kind": "mamparaAbatible",
+          "name": "Mampara abatible",
+          "w": 80,
+          "h": 6,
+          "h3d": 200,
+          "z0": 0,
+          "x": 370,
+          "y": 100,
+          "angle": 0,
           "frontColor": "",
           "note": ""
         }
