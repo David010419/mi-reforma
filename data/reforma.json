@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796486736058,
+  "updatedAt": 1796486738253,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -3462,6 +3462,20 @@
           "type": "sym",
           "kind": "interruptor",
           "x": 301.3,
+          "y": 208.5,
+          "angle": 90,
+          "height": 110,
+          "mechColor": "blanco",
+          "mechMode": "tecla1",
+          "gangs": 1,
+          "show3dWall": true,
+          "note": ""
+        },
+        {
+          "id": "mxaltilo6zka6o",
+          "type": "sym",
+          "kind": "interruptor",
+          "x": 310.2,
           "y": 208.5,
           "angle": 90,
           "height": 110,
