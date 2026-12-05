@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796503273027,
+  "updatedAt": 1796503277125,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -5304,7 +5304,7 @@
           "type": "furn",
           "kind": "cama",
           "name": "Cama 150",
-          "w": 150,
+          "w": 160,
           "h": 200,
           "h3d": 0,
           "z0": 0,
