@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796503585698,
+  "updatedAt": 1796503591680,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -5523,6 +5523,21 @@
           "z0": 0,
           "x": 433.2,
           "y": -149.5,
+          "angle": 0,
+          "frontColor": "",
+          "note": ""
+        },
+        {
+          "id": "mxavuqsk2n1bpu",
+          "type": "furn",
+          "kind": "inodoro",
+          "name": "Inodoro",
+          "w": 40,
+          "h": 65,
+          "h3d": 0,
+          "z0": 0,
+          "x": 319.6,
+          "y": -43.6,
           "angle": 0,
           "frontColor": "",
           "note": ""
