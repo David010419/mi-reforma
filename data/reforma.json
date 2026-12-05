@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796489805252,
+  "updatedAt": 1796489810522,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -3923,6 +3923,34 @@
           "locked": false
         },
         {
+          "id": "mxanl2mkn44pjz",
+          "type": "furn",
+          "kind": "moduloCocina",
+          "name": "Módulo cocina a medida",
+          "w": 65,
+          "h": 60,
+          "h3d": 50,
+          "z0": 0,
+          "x": -35,
+          "y": -495,
+          "angle": 270,
+          "frontColor": "#f1ede6",
+          "note": "",
+          "sections": [
+            {
+              "id": "mxamtze6sgdtkn",
+              "kind": "cubertero",
+              "h": 40,
+              "anim": true,
+              "cutlery": true
+            }
+          ],
+          "plinth": 10,
+          "handleType": "unero",
+          "texture": "liso",
+          "locked": false
+        },
+        {
           "id": "mxanmwfa4olzmz",
           "type": "furn",
           "kind": "microondas",
@@ -3930,8 +3958,8 @@
           "w": 60,
           "h": 60,
           "h3d": 215,
-          "x": -20,
-          "y": -505,
+          "x": 7.1,
+          "y": -326.6,
           "angle": 270
         }
       ],
