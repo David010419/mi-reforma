@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796503475131,
+  "updatedAt": 1796503496207,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -5449,6 +5449,21 @@
           "doorStyle": "lisa",
           "frameColor": "",
           "handleColor": "#18181b",
+          "note": ""
+        },
+        {
+          "id": "mxavsp4fnlzeg3",
+          "type": "furn",
+          "kind": "ducha",
+          "name": "Plato ducha",
+          "w": 120,
+          "h": 80,
+          "h3d": 0,
+          "z0": 0,
+          "x": 353.7,
+          "y": 199.7,
+          "angle": 0,
+          "frontColor": "",
           "note": ""
         }
       ],
