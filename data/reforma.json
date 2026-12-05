@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796491625568,
+  "updatedAt": 1796491642560,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -4290,6 +4290,17 @@
           "angle": 90,
           "frontColor": "",
           "note": ""
+        },
+        {
+          "id": "mxaoqmsg4g8lwd",
+          "type": "furn",
+          "kind": "placa",
+          "name": "Placa cocción",
+          "w": 60,
+          "h": 60,
+          "x": 159.3,
+          "y": -329.7,
+          "angle": 90
         }
       ],
       "bgImage": null
