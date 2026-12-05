@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796504337481,
+  "updatedAt": 1796504346138,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -5729,6 +5729,33 @@
             ]
           ],
           "color": "#bbf7d0",
+          "floor": "",
+          "ceiling": 250,
+          "note": ""
+        },
+        {
+          "id": "mxawawxq9jixlu",
+          "type": "room",
+          "name": "Habitación 4",
+          "points": [
+            [
+              -73.4,
+              -485.6
+            ],
+            [
+              199.2,
+              -485.6
+            ],
+            [
+              199.2,
+              -29.5
+            ],
+            [
+              -73.4,
+              -29.5
+            ]
+          ],
+          "color": "#fbcfe8",
           "floor": "",
           "ceiling": 250,
           "note": ""
