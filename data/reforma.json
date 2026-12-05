@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796503377243,
+  "updatedAt": 1796503381203,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -5323,7 +5323,7 @@
           "height": 120,
           "sill": 90,
           "kind": "abatible2",
-          "frameColor": "",
+          "frameColor": "#f8fafc",
           "note": "",
           "shutter": "electric"
         },
@@ -5336,7 +5336,7 @@
           "height": 210,
           "sill": 90,
           "kind": "abatible2",
-          "frameColor": "",
+          "frameColor": "#f8fafc",
           "note": "",
           "shutter": "electric"
         },
@@ -5349,7 +5349,7 @@
           "height": 120,
           "sill": 90,
           "kind": "abatible",
-          "frameColor": "",
+          "frameColor": "#f8fafc",
           "note": "",
           "shutter": "manual",
           "side": 1
@@ -5363,7 +5363,7 @@
           "height": 120,
           "sill": 90,
           "kind": "corredera",
-          "frameColor": "",
+          "frameColor": "#f8fafc",
           "note": ""
         },
         {
@@ -5375,7 +5375,7 @@
           "height": 120,
           "sill": 90,
           "kind": "corredera",
-          "frameColor": "",
+          "frameColor": "#f8fafc",
           "note": ""
         }
       ],
