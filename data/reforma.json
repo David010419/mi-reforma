@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796488199550,
+  "updatedAt": 1796488203112,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -3623,7 +3623,7 @@
           "h": 5,
           "h3d": 100,
           "z0": 70,
-          "x": 345,
+          "x": 340,
           "y": 3.6,
           "angle": 0,
           "frontColor": "#ffffff",
@@ -3634,7 +3634,7 @@
           "id": "mxamofhrti447q",
           "type": "sym",
           "kind": "interruptor",
-          "x": 300.8,
+          "x": 304.5,
           "y": 8.5,
           "angle": 90,
           "height": 110,
