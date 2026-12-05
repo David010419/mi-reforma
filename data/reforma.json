@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1796487712331,
+  "updatedAt": 1796487752937,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -3617,7 +3617,7 @@
           "name": "Toallero",
           "w": 60,
           "h": 12,
-          "h3d": 0,
+          "h3d": 81,
           "z0": 0,
           "x": 335,
           "y": 7.1,
