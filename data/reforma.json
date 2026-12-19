@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1797707717497,
+  "updatedAt": 1797707730586,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -458,6 +458,23 @@
     }
   ],
   "expenses": [
+    {
+      "id": "mxusrd4euvx8p4",
+      "date": "2026-12-19",
+      "origin": "",
+      "category": "Patio",
+      "concept": "Fibra Hormigon",
+      "amount": 2.45,
+      "totalAgreed": null,
+      "status": "Pagado",
+      "invoice": "",
+      "remaining": null,
+      "attachment": "",
+      "attachmentName": "",
+      "attachmentMime": "",
+      "notes": "",
+      "created": 1797707718446
+    },
     {
       "id": "mxusqzy7p5ywk2",
       "date": "2026-12-19",
