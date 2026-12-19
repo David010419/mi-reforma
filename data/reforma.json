@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1797707654811,
+  "updatedAt": 1797707717497,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -458,6 +458,23 @@
     }
   ],
   "expenses": [
+    {
+      "id": "mxusqzy7p5ywk2",
+      "date": "2026-12-19",
+      "origin": "",
+      "category": "General",
+      "concept": "Ropa Dani",
+      "amount": 27.75,
+      "totalAgreed": null,
+      "status": "Pagado",
+      "invoice": "",
+      "remaining": null,
+      "attachment": "",
+      "attachmentName": "",
+      "attachmentMime": "",
+      "notes": "",
+      "created": 1797707701375
+    },
     {
       "id": "mxuspj1orr83hm",
       "date": "2026-12-05",
