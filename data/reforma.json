@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updatedAt": 1797707626146,
+  "updatedAt": 1797707654811,
   "project": {
     "name": "Jijona",
     "address": "Av Joan Fuster 8",
@@ -458,6 +458,23 @@
     }
   ],
   "expenses": [
+    {
+      "id": "mxuspj1orr83hm",
+      "date": "2026-12-05",
+      "origin": "Disp. 3",
+      "category": "Patio",
+      "concept": "Materiales Patio",
+      "amount": 28,
+      "totalAgreed": null,
+      "status": "Pagado",
+      "invoice": "",
+      "remaining": null,
+      "attachment": "",
+      "attachmentName": "",
+      "attachmentMime": "",
+      "notes": "",
+      "created": 1797707632812
+    },
     {
       "id": "mxuson2v2atf37",
       "date": "2026-12-05",
